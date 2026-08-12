@@ -299,7 +299,7 @@ private function checked_mem_read forall 'n, 0 < 'n <= max_mem_access . (
     // though the code looks otherwise.
 
     let split_data =
-      if   within_mmio_readable(paddr, split_width)
+      if   within_mmio(paddr, split_width)
       then match mmio_read(access, paddr, split_width) {
         Err(e) => return Err(e),
         Ok(mmio_data) => mmio_data,
@@ -390,7 +390,7 @@ function mem_write_ea(paddr, width, priv, access, pbmt, aq, rl, con) = {
       Some(e) => return Err(paddr, e),
       None()  => {
         // Do not announce MMIO writes.
-        if not(within_mmio_writable(paddr, split_width)) then
+        if not(within_mmio(paddr, split_width)) then
           write_ram_ea(wk, access, paddr, split_width)
       },
     };
@@ -458,7 +458,7 @@ function checked_mem_write forall 'n, 0 < 'n <= max_mem_access . (
 
     // See comment above in `checked_mem_read` about the
     // homogeneity of the split accesses.
-    if   within_mmio_writable(paddr, split_width)
+    if   within_mmio(paddr, split_width)
     then match mmio_write(paddr, split_width, write_value) {
       Ok(v)  => write_success = write_success & v,
       Err(e) => return Err(e),

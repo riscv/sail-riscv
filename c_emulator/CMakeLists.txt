@@ -89,6 +89,7 @@ add_executable(sail_riscv_sim
     sail_riscv_sim.cpp
     riscv_sim.cpp
     riscv_sim.h
+    common_utils.h
     cli_options.cpp
     cli_options.h
     rvfi_dii.cpp
@@ -99,6 +100,12 @@ add_executable(sail_riscv_sim
     riscv_callbacks_rvfi.h
     traploop_detector.cpp
     traploop_detector.h
+    devices/devices.cpp
+    devices/devices.h
+    devices/htif.cpp
+    devices/htif.h
+    devices/clint.cpp
+    devices/clint.h
     gdb/gdb_run_info.h
     gdb/gdbserver.cpp
     gdb/gdbserver.h

@@ -1,13 +1,15 @@
 #include "riscv_model_impl.h"
+
+#include "config_utils.h"
+#include "devices/clint.h"
+#include "riscv_callbacks_if.h"
+#include "symbol_table.h"
+
 #include <algorithm>
 #include <cassert>
 #include <random>
 #include <set>
 #include <unistd.h>
-
-#include "config_utils.h"
-#include "riscv_callbacks_if.h"
-#include "symbol_table.h"
 
 void ModelImpl::register_callback(std::shared_ptr<callbacks_if> cb) {
   if (std::find(m_callbacks.begin(), m_callbacks.end(), cb) == m_callbacks.end()) {
@@ -271,6 +273,58 @@ unit ModelImpl::cancel_reservation(unit) {
 
 bool ModelImpl::valid_reservation(unit) {
   return m_reservation_valid;
+}
+
+bool ModelImpl::within_platform_mmio(sbits addr, int64_t width) {
+  return bus->within(addr.bits, width);
+}
+
+ModelImpl::MMIO_Read_Result ModelImpl::platform_mmio_read(sbits hartid, sbits addr, int64_t width) {
+  uint64_t data_bits{};
+  auto success = bus->mmio_read(hartid.bits, addr.bits, width, data_bits);
+
+  sbits data = {8 * static_cast<uint64_t>(width), data_bits};
+  return {success, data};
+}
+
+bool ModelImpl::platform_mmio_write(sbits hartid, sbits addr, int64_t width, sbits data) {
+  return bus->mmio_write(hartid.bits, addr.bits, width, data.bits);
+}
+
+uint64_t ModelImpl::clint_get_mtime(unit) {
+  if (clint.has_value()) {
+    return clint.value()->mtime();
+  }
+  return 0;
+}
+
+uint64_t ModelImpl::clint_get_hart_mtimecmp(unit) {
+  if (clint.has_value()) {
+    return clint.value()->hart_mtimecmp();
+  }
+  return 0;
+}
+
+bool ModelImpl::clint_machine_software_interrupt_pending(unit) {
+  if (clint.has_value()) {
+    return clint.value()->machine_software_interrupt_pending();
+  }
+  return false;
+}
+
+unit ModelImpl::clint_tick_clock(unit) {
+  if (clint.has_value()) {
+    clint.value()->tick();
+  }
+  return UNIT;
+}
+
+bool ModelImpl::htif_done(unit) {
+  return htif_done();
+}
+
+uint64_t ModelImpl::htif_exit_code(unit) {
+  return htif_exit_code();
 }
 
 bool ModelImpl::validate_event_selectors(unit) {
@@ -574,9 +628,6 @@ void ModelImpl::init_sail_impl() {
   // zset_pc_reset_address must be called before zinit_model
   // because reset happens inside init_model().
   zset_pc_reset_address(m_elf_entry);
-  if (m_htif_tohost_address.has_value()) {
-    zenable_htif(m_htif_tohost_address.value());
-  }
   zinit_model(m_config_file.c_str());
   zinit_boot_requirements(UNIT);
 }
@@ -599,6 +650,43 @@ void ModelImpl::model_fini() {
 
 bool ModelImpl::config_is_valid() {
   return zconfig_is_valid(UNIT);
+}
+
+// This attaches any configured devices from the config file.
+bool ModelImpl::validate_and_attach_devices() {
+  bus = std::make_unique<bus_t>(*this, "device-bus");
+  bool ret = true;
+
+  bool have_clint = get_config_bool({"platform", "clint", "supported"});
+  if (have_clint) {
+    // `validate_config.sail:check_mem_layout()` ensures that this is in an IO region.
+    uint64_t clint_size = get_config_uint64({"platform", "clint", "size"});
+    if (clint_size != CLINT::CLINT_SPAN) {
+      std::cerr << "CLINT is enabled with size " << clint_size << " but expected size is " << CLINT::CLINT_SPAN
+                << std::endl;
+      return false;
+    }
+    uint64_t clint_base = get_config_uint64({"platform", "clint", "base"});
+    if (!page_aligned(clint_base)) {
+      std::cerr << "CLINT is enabled at base address " << clint_base << " which is not page-aligned." << std::endl;
+      return false;
+    }
+    clint = std::make_shared<CLINT>(*this, clint_base, m_config_print_clint);
+    ret = bus->add_device(clint_base, clint.value());
+  }
+
+  return ret;
+}
+
+// This attaches the HTIF device which comes from the ELF (if
+// specified there) instead of the config file.
+bool ModelImpl::attach_htif_device(const std::optional<uint64_t> &htif_tohost_address) {
+  if (!htif_tohost_address.has_value()) {
+    return true;
+  }
+  auto htif_addr = htif_tohost_address.value();
+  htif = std::make_shared<HTIF>(*this, htif_addr, m_term_fd, m_config_print_htif);
+  return bus->add_device(htif_addr, htif.value());
 }
 
 bool ModelImpl::dtb_within_configured_pma_memory(uint64_t addr, uint64_t size) {
@@ -730,6 +818,10 @@ bool ModelImpl::try_step(int64_t step_no, bool exit_wait) {
   return is_waiting;
 }
 
+Architecture ModelImpl::arch() const {
+  return zxlen == 32 ? Architecture::RV32 : Architecture::RV64;
+}
+
 int64_t ModelImpl::xlen() const {
   return zxlen;
 }
@@ -768,12 +860,18 @@ uint64_t ModelImpl::fcsr() const {
   return zfcsr.zbits;
 }
 
-uint64_t ModelImpl::htif_exit_code() const {
-  return zhtif_exit_code;
+bool ModelImpl::htif_done() const {
+  if (htif.has_value()) {
+    return htif.value()->should_exit();
+  }
+  return false;
 }
 
-bool ModelImpl::htif_done() const {
-  return zhtif_done;
+uint64_t ModelImpl::htif_exit_code() const {
+  if (htif.has_value()) {
+    return htif.value()->exit_code();
+  }
+  return 0;
 }
 
 bool ModelImpl::had_exception() const {

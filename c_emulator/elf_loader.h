@@ -1,5 +1,7 @@
 #pragma once
 
+#include "common_utils.h"
+
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -7,11 +9,6 @@
 #include <string>
 
 #include <elfio/elfio.hpp>
-
-enum class Architecture {
-  RV32,
-  RV64,
-};
 
 class ELF {
 public:

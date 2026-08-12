@@ -586,7 +586,8 @@
     "clint": {
       // Whether the platform contains a CLINT.
       "supported": true,
-      // If supported, this must be in a suitable IO memory region (see `memory.regions`).
+      // If supported, this must be in a suitable IO memory region (see `memory.regions`)
+      // and page-aligned, and the size must be 49152 (0xC000) bytes.
       // Otherwise, these values can be left as 0.
       "base": 33554432,
       "size": 49152
