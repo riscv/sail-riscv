@@ -64,6 +64,7 @@ private function check_mutable_misa() -> bool = {
     valid = valid & check_mutable_misa_for_extension("F", (config extensions.F.mutable_misa : bool));
     valid = valid & check_mutable_misa_for_extension("H", (config extensions.H.mutable_misa : bool));
     valid = valid & check_mutable_misa_for_extension("M", (config extensions.M.mutable_misa : bool));
+    valid = valid & check_mutable_misa_for_extension("P", (config extensions.P.mutable_misa : bool));
     valid = valid & check_mutable_misa_for_extension("S", (config extensions.S.mutable_misa : bool));
     valid = valid & check_mutable_misa_for_extension("U", (config extensions.U.mutable_misa : bool));
     valid = valid & check_mutable_misa_for_extension("V", (config extensions.V.mutable_misa : bool));

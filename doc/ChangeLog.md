@@ -1,5 +1,8 @@
 # Release notes for the next version
 
+- The following unratified extensions have been added:
+  - P (packed SIMD / DSP, draft 020, experimental)
+
 - Important issues addressed and bugs fixed:
   - https://github.com/riscv/sail-riscv/issues/2199: the RCID and MCID fields in `srmcfg` were swapped
   - https://github.com/riscv/sail-riscv/pull/2206: fixed scalar EMUL alignment and overlap checks for vector crypto `.vs` instructions while preserving legal `.vv` register overlap.
