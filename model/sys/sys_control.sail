@@ -330,7 +330,7 @@ function trap_handler_inner(
 
       mstatus[SPIE] = mstatus[SIE];
       mstatus[SIE]  = 0b0;
-      mstatus[SPP] = match cur_privilege {
+      mstatus[SPP]  = match cur_privilege {
         User              => 0b0,
         VirtualUser       => 0b0,
         Supervisor        => 0b1,

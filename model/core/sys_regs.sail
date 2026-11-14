@@ -156,14 +156,18 @@ private function legalize_misa(m : Misa, v : xlenbits) -> Misa = {
   ]
 }
 
+// When `misa` is written, update `mstatus` as well.
+val update_mstatus_for_misa : unit -> unit
+
 mapping clause csr_name_map = 0x301  <-> "misa"
 function clause is_CSR_accessible(0x301, _, _) = true // misa
 function clause read_CSR(0x301) = if plat_implements_misa then misa.bits else zeros()
-function clause write_CSR(0x301, value) = { misa = legalize_misa(misa, value); Ok(misa.bits) }
+function clause write_CSR(0x301, value) = {
+  misa = legalize_misa(misa, value);
+  update_mstatus_for_misa();
+  Ok(misa.bits)
+}
 
-// Are supervisor/user mode currently enabled? Although
-// unlikely and not currently supported by the model,
-// you are technically allowed to have writable misa[U/S].
 function clause currentlyEnabled(Ext_U) = hartSupports(Ext_U) & misa[U] == 0b1 & currentlyEnabled(Ext_Zicsr)
 function clause currentlyEnabled(Ext_S) = hartSupports(Ext_S) & misa[S] == 0b1 & currentlyEnabled(Ext_Zicsr)
 function clause currentlyEnabled(Ext_H) =
@@ -280,6 +284,7 @@ private function legalize_mstatus(o : Mstatus, v : bits(64)) -> Mstatus = {
 
     // We don't have any extension context yet.
     XS = extStatus_map(Off),
+    // TODO: handle dynamically changing misa.S.
     // Validate FS and VS against their allowed set.
     FS = legalize_extStatus(plat_mstatus_legal_fs, v[FS]),
     VS = legalize_extStatus(plat_mstatus_legal_vs, v[VS]),
@@ -325,9 +330,46 @@ mapping clause csr_name_map = 0x310  <-> "mstatush"
 function clause is_CSR_accessible(0x300, _, _) = true // mstatus
 function clause is_CSR_accessible(0x310, _, _) = mstatush_is_defined & xlen == 32 // mstatush
 
-// menvcfg[DTE] can be cleared while mstatus[SDT] is set, so the zeroing
-// cannot be left to legalize_mstatus. Any read of mstatus must go through
-// this function instead of using mstatus.bits directly
+// Clearing `misa[{U,S,H}]` can affect `mstatus[{MPP,MPV}]` and other
+// fields, so this function should be called after a write to `misa`.
+// This effectively legalizes `mstatus` on a `misa` write.  An
+// alternative is to always legalize `mstatus` when it is read, but
+// that causes a significant performance regression as `mstatus` is
+// read for every memory access and for interrupt dispatch between
+// every instruction.  This splits the difference: writes to `misa`
+// legalize `mstatus` for the new `misa`, but changes to `menvcfg[DTE]`
+// are legalized for `mstatus` when it is read (to avoid having to
+// update `mstatus` when `menvcfg` is written).
+function update_mstatus_for_misa() -> unit =
+  mstatus = [mstatus with
+    MPV   = if currentlyEnabled(Ext_H)    then mstatus[MPV] else 0b0,
+    GVA   = if currentlyEnabled(Ext_H)    then mstatus[GVA] else 0b0,
+
+    UXL   = if currentlyEnabled(Ext_U)    then mstatus[UXL] else 0b00,
+    SXL   = if currentlyEnabled(Ext_S)    then mstatus[SXL] else 0b00,
+
+    SPELP = if hartSupports(Ext_Zicfilp) & currentlyEnabled(Ext_S) then mstatus[SPELP] else 0b0,
+    TSR   = if currentlyEnabled(Ext_S)    then mstatus[TSR] else 0b0,
+    TW    = if currentlyEnabled(Ext_U)    then mstatus[TW] else 0b0,
+    TVM   = if virtual_memory_supported() then mstatus[TVM] else 0b0,
+    MXR   = if virtual_memory_supported() then mstatus[MXR] else 0b0,
+    SUM   = if virtual_memory_supported() then mstatus[SUM] else 0b0,
+    MPRV  = if currentlyEnabled(Ext_U)    then mstatus[MPRV] else 0b0,
+
+    // If misa.S is cleared while MPP == 01 (i.e. S) and misa.U == 1,
+    // this will make MPP read as 00 (i.e. U).  The reasoning here is
+    // the following line of the spec:
+    //   "Setting xPP to the least-privileged supported mode on an
+    //   xRET helps identify software bugs in the management of the
+    //   two-level privilege-mode stack."
+    MPP   = if have_nominal_privLevel(mstatus[MPP]) then mstatus[MPP] else privLevel_to_bits(lowest_supported_privLevel()),
+    SPP   = if currentlyEnabled(Ext_S)    then mstatus[SPP] else 0b0,
+    SPIE  = if currentlyEnabled(Ext_S)    then mstatus[SPIE] else 0b0,
+    SIE   = if currentlyEnabled(Ext_S)    then mstatus[SIE] else 0b0,
+  ]
+
+// If `menvcfg[DTE]` is cleared while `mstatus[SDT]` is set, `mstatus[SDT]`
+// should read as 0.
 function read_mstatus() -> Mstatus =
   [mstatus with SDT = if currentlyEnabled(Ext_Ssdbltrp) then mstatus[SDT] else 0b0]
 
@@ -628,6 +670,14 @@ function clause read_CSR(0x10A) = read_senvcfg().bits[xlen - 1 .. 0]
 function clause read_CSR(0x60A) = read_henvcfg().bits[xlen - 1 .. 0]
 function clause read_CSR(0x61A if xlen == 32) = read_henvcfg().bits[63 .. 32]
 
+// Writing `menvcfg` affects how bits of multiple other CSRs are read,
+// e.g. `{m,s,vs}status.SDT`, `henvcfg.{DTE, STCE}`, `{h,s}envcfg.{SSE}`.
+//
+// This is handled as follows: `{h,s}envcfg` are read using `read_*()`
+// read accessors, `sstatus` is always dynamically constructed from
+// `mstatus`. `vsstatus` is legalized for CSR reads and reads of
+// `vsstatus.SDT` are always guarded by `read_henvcfg[DTE]`.
+// `read_mstatus()` is used to access the bits of `mstatus`.
 function clause write_CSR((0x30A, value) if xlen == 32) = { menvcfg = legalize_menvcfg(menvcfg, menvcfg.bits[63 .. 32] @ value); Ok(menvcfg.bits[31 .. 0]) }
 function clause write_CSR((0x30A, value) if xlen == 64) = { menvcfg = legalize_menvcfg(menvcfg, value); Ok(menvcfg.bits) }
 function clause write_CSR((0x31A, value) if xlen == 32) = { menvcfg = legalize_menvcfg(menvcfg, value @ menvcfg.bits[31 .. 0]); Ok(menvcfg.bits[63 .. 32]) }
