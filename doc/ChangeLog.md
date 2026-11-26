@@ -86,6 +86,7 @@
   - https://github.com/riscv/sail-riscv/issues/2149 : CBO guest-page faults incorrectly stored the cache line address instead of the faulting address in `mtval2`/`htval`
   - https://github.com/riscv/sail-riscv/pull/2152 : fix handling of illegal overlapping groups if the EEWs differ for `vfwmacc.vf`, `vfwnmacc.vf`, `vfwmsac.vf`, `vfwnmsac.vf`.
   - https://github.com/riscv/sail-riscv/pull/2153 : fix handling of illegal overlapping groups for compare instructions including `vmadc`/`vmsbc`
+  - https://github.com/riscv/sail-riscv/issues/2155 : Only transform trapping instruction for explicit memory accesses
   - https://github.com/riscv/sail-riscv/issues/2156 : hideleg.LCOFI stayed writable while mideleg.LCOFI was 0
   - https://github.com/riscv/sail-riscv/issues/2157 : `platform.wfi_is_nop` was ignored in VS-mode and VU-mode
   - https://github.com/riscv/sail-riscv/pull/2163 : A trapping SSPOPCHK instruction should not fire a load-data `mcontrol6` trigger
