@@ -99,7 +99,7 @@ function misaligned_order(n) = {
   }
 }
 
-val split_on_page_boundary : forall 'n 'width, 13 <= 'n <= 64 & is_mem_width('width).
+val split_on_page_boundary : forall 'n 'width, 13 <= 'n <= 64 & 0 < 'width <= max_mem_access.
   (bits('n), int('width)) -> {'p 'q, 0 < 'p <= 'width & 'width == 'p + 'q. (int('p), int('q))}
 
 function split_on_page_boundary(addr, width) = {
@@ -107,7 +107,7 @@ function split_on_page_boundary(addr, width) = {
   let intra_page_access = (addr & page_mask) == ((addr + width - 1) & page_mask);
   if intra_page_access then (width, 0)
   else {
-    let nbytes_to_boundary = sizeof(max_mem_width_bytes) - unsigned(addr[sizeof(max_mem_width_bytes_exp) - 1 .. 0]);
+    let nbytes_to_boundary = 2 ^ pagesize_bits - unsigned(addr[pagesize_bits - 1 .. 0]);
     assert(nbytes_to_boundary < width);
     (nbytes_to_boundary, width - nbytes_to_boundary)
   }
