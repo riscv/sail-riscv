@@ -358,10 +358,10 @@
     // checked before address translation. `misaligned_fault` in
     // `regions` is checked after address translation.
     "misaligned": {
-      // `exceptions` specifies the treatment of misaligned accesses
-      // before address translation.  If a fault is specified for an access,
-      // it will have a higher priority than memory-protection faults arising from
-      // that access if it were allowed to proceed.
+      // `exceptions` specifies global fault handling for misaligned accesses,
+      // with higher priority than PMA/PMP faults.  `AlignmentException` is
+      // raised without address translation; `AccessFault` is raised only after
+      // translating every touched page (so page/guest-page faults take priority).
       "exceptions": {
         // A misaligned scalar or vector load/store, or an AMO, can either proceed
         // without a fault (use `{"None" : null}`), or raise an access fault

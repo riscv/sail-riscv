@@ -240,6 +240,12 @@ function(filter_arch_tests test_elfs elfs_to_use_varname)
     # <reason for exclusion>
     # list(FILTER test_elfs EXCLUDE REGEX ".*/InterruptsS-00\\.elf$")
 
+    # These tests expect a misaligned LR/SC to an invalid page to raise an
+    # access fault, which is what the model did before
+    # https://github.com/riscv/sail-riscv/issues/2150 was fixed. A page fault
+    # now takes priority because an access fault depends on the physical address.
+    list(FILTER test_elfs EXCLUDE REGEX ".*/Sv_ExceptionsZalrsc(Sm)?_sv3[29]_exceptions_Zalrsc_.*\\.elf$")
+
     set(${elfs_to_use_varname} "${test_elfs}" PARENT_SCOPE)
 endfunction()
 
