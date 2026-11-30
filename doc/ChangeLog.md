@@ -82,6 +82,7 @@
   - https://github.com/riscv/sail-riscv/pull/2152 : fix handling of illegal overlapping groups if the EEWs differ for `vfwmacc.vf`, `vfwnmacc.vf`, `vfwmsac.vf`, `vfwnmsac.vf`.
   - https://github.com/riscv/sail-riscv/pull/2153 : fix handling of illegal overlapping groups for compare instructions including `vmadc`/`vmsbc`
   - https://github.com/riscv/sail-riscv/issues/2156 : hideleg.LCOFI stayed writable while mideleg.LCOFI was 0
+  - https://github.com/riscv/sail-riscv/pull/2163 : A trapping SSPOPCHK instruction should not fire a load-data `mcontrol6` trigger
 
 # Release notes for version 0.16
 
