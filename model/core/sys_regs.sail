@@ -156,15 +156,31 @@ private function legalize_misa(m : Misa, v : xlenbits) -> Misa = {
   ]
 }
 
-// When `misa` is written, update `mstatus` as well.
+// When `misa` is written, update these other CSRs as well.  This is
+// for efficiency; the alternative is to legalize these CSRs against
+// the latest `misa` whenever they are read, which is particularly
+// inefficient for since `mstatus` and the interrupt registers are
+// read very often.
 val update_mstatus_for_misa : unit -> unit
+val update_mideleg_for_misa : unit -> unit
+val update_medeleg_for_misa : unit -> unit
+val update_mie_for_misa     : unit -> unit
+val update_mip_for_misa     : unit -> unit
+
+function update_csrs_for_misa() -> unit = {
+  update_mstatus_for_misa();
+  update_mideleg_for_misa();
+  update_medeleg_for_misa();
+  update_mie_for_misa();
+  update_mip_for_misa();
+}
 
 mapping clause csr_name_map = 0x301  <-> "misa"
 function clause is_CSR_accessible(0x301, _, _) = true // misa
 function clause read_CSR(0x301) = if plat_implements_misa then misa.bits else zeros()
 function clause write_CSR(0x301, value) = {
   misa = legalize_misa(misa, value);
-  update_mstatus_for_misa();
+  update_csrs_for_misa();
   Ok(misa.bits)
 }
 
@@ -284,7 +300,7 @@ private function legalize_mstatus(o : Mstatus, v : bits(64)) -> Mstatus = {
 
     // We don't have any extension context yet.
     XS = extStatus_map(Off),
-    // TODO: handle dynamically changing misa.S.
+    // TODO: handle dynamically changing misa.{S,F,V}.
     // Validate FS and VS against their allowed set.
     FS = legalize_extStatus(plat_mstatus_legal_fs, v[FS]),
     VS = legalize_extStatus(plat_mstatus_legal_vs, v[VS]),
@@ -330,6 +346,13 @@ mapping clause csr_name_map = 0x310  <-> "mstatush"
 function clause is_CSR_accessible(0x300, _, _) = true // mstatus
 function clause is_CSR_accessible(0x310, _, _) = mstatush_is_defined & xlen == 32 // mstatush
 
+// If `menvcfg[DTE]` is cleared while `mstatus[SDT]` is set,
+// `mstatus[SDT]` should read as 0.  Any read of the full `mstatus` CSR
+// must go through this function instead of using `mstatus.bits`
+// directly.
+function read_mstatus() -> Mstatus =
+  [mstatus with SDT = if currentlyEnabled(Ext_Ssdbltrp) then mstatus[SDT] else 0b0]
+
 // Clearing `misa[{U,S,H}]` can affect `mstatus[{MPP,MPV}]` and other
 // fields, so this function should be called after a write to `misa`.
 // This effectively legalizes `mstatus` on a `misa` write.  An
@@ -340,13 +363,15 @@ function clause is_CSR_accessible(0x310, _, _) = mstatush_is_defined & xlen == 3
 // legalize `mstatus` for the new `misa`, but changes to `menvcfg[DTE]`
 // are legalized for `mstatus` when it is read (to avoid having to
 // update `mstatus` when `menvcfg` is written).
-function update_mstatus_for_misa() -> unit =
+function update_mstatus_for_misa() -> unit = {
+  let mxl = architecture_bits(if xlen == 32 then RV32 else RV64);
+
   mstatus = [mstatus with
     MPV   = if currentlyEnabled(Ext_H)    then mstatus[MPV] else 0b0,
     GVA   = if currentlyEnabled(Ext_H)    then mstatus[GVA] else 0b0,
 
-    UXL   = if currentlyEnabled(Ext_U)    then mstatus[UXL] else 0b00,
-    SXL   = if currentlyEnabled(Ext_S)    then mstatus[SXL] else 0b00,
+    SXL   = if xlen != 32 & currentlyEnabled(Ext_S) then mxl else zeros(),
+    UXL   = if xlen != 32 & currentlyEnabled(Ext_U) then mxl else zeros(),
 
     SPELP = if hartSupports(Ext_Zicfilp) & currentlyEnabled(Ext_S) then mstatus[SPELP] else 0b0,
     TSR   = if currentlyEnabled(Ext_S)    then mstatus[TSR] else 0b0,
@@ -366,12 +391,10 @@ function update_mstatus_for_misa() -> unit =
     SPP   = if currentlyEnabled(Ext_S)    then mstatus[SPP] else 0b0,
     SPIE  = if currentlyEnabled(Ext_S)    then mstatus[SPIE] else 0b0,
     SIE   = if currentlyEnabled(Ext_S)    then mstatus[SIE] else 0b0,
-  ]
+  ];
 
-// If `menvcfg[DTE]` is cleared while `mstatus[SDT]` is set, `mstatus[SDT]`
-// should read as 0.
-function read_mstatus() -> Mstatus =
-  [mstatus with SDT = if currentlyEnabled(Ext_Ssdbltrp) then mstatus[SDT] else 0b0]
+  long_csr_write_callback(csr_name_map("mstatus"), csr_name_map("mstatush"), read_mstatus().bits);
+}
 
 function clause read_CSR(0x300) = read_mstatus().bits[xlen - 1 .. 0]
 function clause read_CSR(0x310 if xlen == 32) = read_mstatus().bits[63 .. 32]

@@ -231,10 +231,7 @@ enum XipReadType = {
   ExcludePlatformInterrupts,
 }
 
-function read_mip(read_type : XipReadType) -> Minterrupts = {
-  // Since `misa` might have changed since the last time `mip` was legalized,
-  // (in particular, `misa.{S,H}`), legalize this again here.
-  let cur_mip = legalize_mip(mip, mip.bits);
+function read_mip(read_type : XipReadType) -> Minterrupts =
   match read_type {
     IncludePlatformInterrupts => {
       // TODO: currently, `misa.{S,H}` checks are done within the
@@ -244,11 +241,10 @@ function read_mip(read_type : XipReadType) -> Minterrupts = {
         supported_interrupts_mask([external_interrupts_pending(hgeie) with
           SSI = if currentlyEnabled(Ext_S) then supervisor_software_interrupt_pending() else 0b0,
         ]);
-      Mk_Minterrupts(cur_mip.bits | platform_interrupts.bits)
+      Mk_Minterrupts(mip.bits | platform_interrupts.bits)
     },
-    ExcludePlatformInterrupts => cur_mip,
+    ExcludePlatformInterrupts => mip,
   }
-}
 
 // This should be called once at the start of instruction execution.
 // It updates the bits in `mip` that are written by platform-specific
@@ -314,12 +310,33 @@ function write_mip(value : xlenbits) -> unit = {
   mip = legalize_mip(mip, value);
 }
 
-// Since `misa` could have changed in the interim, legalize values before returning them for CSR reads.
-function clause read_CSR(0x304) = legalize_mie(mie, mie.bits).bits
+// When `misa` is written, these functions legalize the corresponding CSR values.
+
+function update_mip_for_misa() = {
+  mip = legalize_mip(mip, mip.bits);
+  csr_write_callback(csr_name_map("mip"), mip.bits);
+}
+
+function update_mie_for_misa() = {
+  mie = legalize_mie(mie, mie.bits);
+  csr_write_callback(csr_name_map("mie"), mie.bits);
+}
+
+function update_mideleg_for_misa() = {
+  mideleg = legalize_mideleg(mideleg, mideleg.bits);
+  csr_write_callback(csr_name_map("mideleg"), mideleg.bits);
+}
+
+function update_medeleg_for_misa() = {
+  medeleg = legalize_medeleg(medeleg, medeleg.bits);
+  long_csr_write_callback(csr_name_map("medeleg"), csr_name_map("medelegh"), medeleg.bits);
+}
+
+function clause read_CSR(0x304) = mie.bits
 function clause read_CSR(0x344) = read_mip(ExcludePlatformInterrupts).bits
-function clause read_CSR(0x302) = legalize_medeleg(medeleg, medeleg.bits).bits[xlen - 1 .. 0]
-function clause read_CSR(0x312 if xlen == 32) = legalize_medeleg(medeleg, medeleg.bits).bits[63 .. 32]
-function clause read_CSR(0x303) = legalize_mideleg(mideleg, mideleg.bits).bits
+function clause read_CSR(0x302) = medeleg.bits[xlen - 1 .. 0]
+function clause read_CSR(0x312 if xlen == 32) = medeleg.bits[63 .. 32]
+function clause read_CSR(0x303) = mideleg.bits
 
 function clause write_CSR(0x304, value) = { mie = legalize_mie(mie, value); Ok(mie.bits) }
 function clause write_CSR(0x344, value) = { write_mip(value); Ok(read_mip(IncludePlatformInterrupts).bits) }

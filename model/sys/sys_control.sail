@@ -531,6 +531,8 @@ function reset_misa() -> unit = {
   // Set `X` as configured.
   misa[X]   = bool_to_bit(plat_has_non_standard_extensions);
   csr_write_callback(csr_name_map("misa"), misa.bits);
+
+  update_csrs_for_misa();
 }
 
 // Address to reset PC to on reset.
@@ -545,6 +547,9 @@ function reset_sys() -> unit = {
 
   // "Upon reset, a hart's privilege mode is set to M."
   cur_privilege = Machine;
+
+  // "The misa register is reset to enable the maximal set of supported extensions"
+  reset_misa();
 
   // "The mstatus fields MIE and MPRV are reset to 0."
   mstatus[MIE] = 0b0;
@@ -565,9 +570,6 @@ function reset_sys() -> unit = {
   // mstatus[MBE] = 0b0;
 
   long_csr_write_callback(csr_name_map("mstatus"), csr_name_map("mstatush"), read_mstatus().bits);
-
-  // "The misa register is reset to enable the maximal set of supported extensions"
-  reset_misa();
 
   // An implementation may fix some mideleg bits to one.
   reset_mideleg();
