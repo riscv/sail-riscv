@@ -6,10 +6,25 @@ import json
 import os
 import pathlib
 import sys
+from typing import NotRequired, TypedDict, cast
 
 
-def define_build_matrix_entries() -> list[dict]:
-    entries: list[dict] = []
+class Build(TypedDict):
+    os: str
+    cmake_version: str
+    first_party_tests: bool
+    container: NotRequired[str]
+    run_all_steps: NotRequired[bool]
+    clang_tidy: NotRequired[bool]
+    compiler: NotRequired[str]
+
+
+class Test(Build):
+    label: str
+
+
+def define_build_matrix_entries() -> list[Build]:
+    entries: list[Build] = []
 
     entries.append(
         {
@@ -98,19 +113,19 @@ def define_build_matrix_entries() -> list[dict]:
 sail_riscv_test_labels: list[str] = ["GeneralTest", "VectorTest", "HypervisorTest"]
 
 
-def define_test_matrix_entries(builds: list[dict]) -> list[dict]:
-    entries: list[dict] = []
+def define_test_matrix_entries(builds: list[Build]) -> list[Test]:
+    entries: list[Test] = []
 
     for e in builds:
         for l in sail_riscv_test_labels:
-            t_ent = copy.deepcopy(e)
+            t_ent = cast(Test, copy.deepcopy(e))
             t_ent["label"] = l
             entries.append(t_ent)
 
     return entries
 
 
-def gen_output(tag: str, entries: list[dict]):
+def gen_output(tag: str, entries: list[Build] | list[Test]):
     github_output = os.environ.get("GITHUB_OUTPUT")
     if github_output:
         # eliminate whitespace in json
