@@ -78,6 +78,7 @@
   - https://github.com/riscv/sail-riscv/pull/2133 : fix handling of illegal LMUL for `vrgatherei16.vv`
   - https://github.com/riscv/sail-riscv/pull/2135 : fix source/dest register group overlap checks for `viota.m`
   - https://github.com/riscv/sail-riscv/pull/2148 : pointer masking was not applied to each part of a split access
+  - https://github.com/riscv/sail-riscv/issues/2149 : CBO guest-page faults incorrectly stored the cache line address instead of the faulting address in `mtval2`/`htval`
   - https://github.com/riscv/sail-riscv/issues/2156 : hideleg.LCOFI stayed writable while mideleg.LCOFI was 0
 
 # Release notes for version 0.16
