@@ -758,8 +758,8 @@ function clause execute WFI() =
     VirtualUser       => if mstatus[TW] == 0b1
                          then if plat_wfi_available_to_usermode then Enter_Wait(WAIT_WFI) else Illegal_Instruction()
                          else Virtual_Instruction(),
-    // mstatus[TW]/hstatus[VTW] is checked when the wait times out in
-    // `run_hart_waiting()`. For VS-mode, TW takes priority over VTW.
+    // mstatus[TW]/hstatus[VTW] are checked when the wait times out in
+    // `run_hart_waiting()`.
     VirtualSupervisor => Enter_Wait(WAIT_WFI),
   }
 

@@ -67,7 +67,8 @@ private function run_hart_waiting(_step_no : nat, wr: WaitReason, instr_info : i
         User              => if   mstatus[TW] == 0b1 | currentlyEnabled(Ext_S)
                              then Step_Execute(Illegal_Instruction(), instr_info)
                              else Step_Execute(Retire_Success(), instr_info),
-        VirtualSupervisor => if mstatus[TW] == 0b1
+        VirtualSupervisor => // For VS-mode, TW takes priority over VTW
+                             if mstatus[TW] == 0b1
                              then Step_Execute(Illegal_Instruction(), instr_info)
                              else if hstatus[VTW] == 0b1
                              then Step_Execute(Virtual_Instruction(), instr_info)
