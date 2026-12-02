@@ -300,7 +300,11 @@ private function legalize_mstatus(o : Mstatus, v : bits(64)) -> Mstatus = {
 
     // We don't have any extension context yet.
     XS = extStatus_map(Off),
-    // TODO: handle dynamically changing misa.{S,F,V}.
+
+    // TODO: handle dynamically changing misa.{S,F,V}.  When doing
+    // this, consider factoring out the common bits of
+    // `legalize_mstatus()` and `update_mstatus_for_misa()`.
+    //
     // Validate FS and VS against their allowed set.
     FS = legalize_extStatus(plat_mstatus_legal_fs, v[FS]),
     VS = legalize_extStatus(plat_mstatus_legal_vs, v[VS]),
