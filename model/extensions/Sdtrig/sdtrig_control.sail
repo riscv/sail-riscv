@@ -479,6 +479,17 @@ private function match_memory_triggers(
   matched_info
 }
 
+function clear_mcontrol6_match_info() -> unit = {
+  if not(currentlyEnabled(Ext_Sdtrig)) then return ();
+
+  foreach (i from 0 to num_triggers - 1) {
+    match triggers[i] {
+      T_mcontrol6(s) => triggers[i] = T_mcontrol6({s with match_info = None()}),
+      _              => (),
+    }
+  }
+}
+
 // This function can be called multiple times during the execution of
 // an instruction, for progressively lower priority `before` triggers.
 function match_memory_trigger_before(priv : Privilege, payload : MemoryTriggerPayload, is_gva : bool) -> option(pending_trigger_info) = {
