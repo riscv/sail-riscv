@@ -429,6 +429,12 @@ private function match_memory_triggers(
 ) -> option(pending_trigger_info) = {
   assert(num_triggers > 0);
 
+  // The hit matching is based on the current implementation choice of
+  // only supporting `Hit_before` and `Hit_imm_after` (i.e. only
+  // precise triggers).  `Hit_after` support will likely require
+  // substantial changes.
+  assert(hit == Hit_before | hit == Hit_imm_after);
+
   var chain_state : loop_chain_state =
     if trigger_is_in_chain(triggers[0]) then InChainWithMatch else NotInChain;
 
@@ -446,13 +452,18 @@ private function match_memory_triggers(
                              Some(tval) => Some(tval, is_gva, hit),
                            } else t.match_info;
         triggers[i] = T_mcontrol6({t with match_info = match_result});
+
+        // Set `matched_info` only if the match of the chain is of the
+        // same type as `hit`.  This ensures that `before` searches
+        // find `before` matches, and similarly for `after`. This assumes
+        // the invariant in the above assertion for `hit`.
         match chain_state {
           NotInChain =>
             if t.chain then {
               chain_state = if is_some(match_result) then InChainWithMatch else InChainWithoutMatch;
             } else match match_result {
               None()                => (),
-              Some(tval, is_gva, _) => matched_info = Some(t.action, i, tval, is_gva),
+              Some(tval, is_gva, h) => if h == hit then matched_info = Some(t.action, i, tval, is_gva),
             },
           InChainWithoutMatch => {
             // This trigger should not have matched yet.
@@ -467,7 +478,7 @@ private function match_memory_triggers(
               // The chain ended.
               match match_result {
                 None()                => (),
-                Some(tval, is_gva, _) => matched_info = Some(t.action, i, tval, is_gva),
+                Some(tval, is_gva, h) => if h == hit then matched_info = Some(t.action, i, tval, is_gva),
               }
             }
         }
