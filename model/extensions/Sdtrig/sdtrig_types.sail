@@ -143,6 +143,15 @@ function TDisabled_to_bits(t : TDisabled) -> TDisabled_bits =
     data  = t.data
   ]
 
+struct mcontrol_match_info = {
+  tval           : xlenbits,
+  is_gva         : bool,
+  hit            : Hit,
+  mvariant       : MControl_Variant,
+  chain_priority : trigger_priority,
+  priv           : Privilege,
+}
+
 struct MControl6 = {
   dmode       : bool,
   uncertain   : bool,
@@ -164,7 +173,7 @@ struct MControl6 = {
   tdata2      : xlenbits,
   textra      : TExtra,
   // Set when this trigger matches.
-  match_info  : option((/* tval */ xlenbits, /* is_gva */ bool, Hit)),
+  match_info  : option(mcontrol_match_info),
 }
 
 bitfield MControl6_bits : xlenbits = {
@@ -237,6 +246,7 @@ struct ICount = {
   active     : bool,
   tdata2     : xlenbits,
   textra     : TExtra,
+  priority   : trigger_priority,
 }
 
 bitfield ICount_bits : xlenbits = {
@@ -281,6 +291,7 @@ struct ITrigger = {
   tdata2     : xlenbits,
   textra     : TExtra,
   pending    : bool,
+  priority   : trigger_priority,
 }
 
 struct ETrigger = {
@@ -295,6 +306,7 @@ struct ETrigger = {
   tdata2     : xlenbits,
   textra     : TExtra,
   pending    : bool,
+  priority   : trigger_priority,
 }
 
 bitfield IETrigger_bits : xlenbits = {

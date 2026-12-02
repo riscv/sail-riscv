@@ -298,22 +298,25 @@ private function compare_value forall 'width, is_mem_width_wide('width) . (
   else false
 }
 
-// Returns the value to be used for `tval` if there is a match.
-private function match_mcontrol6(
-  idx     : trigger_index,
-  t       : MControl6,
-  priv    : Privilege,
-  payload : MemoryTriggerPayload
-) -> option(xlenbits) = {
-
-  let priv_match : bool = not(prevent_reentrance(t.action, priv)) & textra_match(t.textra, priv) & (match priv {
+private function is_mcontrol6_enabled(t : MControl6, priv : Privilege) -> bool =
+  not(prevent_reentrance(t.action, priv)) & textra_match(t.textra, priv) & (match priv {
     Machine           => t.m,
     Supervisor        => t.s,
     User              => t.u,
     VirtualSupervisor => t.vs,
     VirtualUser       => t.vu,
-  });
-  if not(priv_match) then return None();
+  })
+
+// Returns the value to be used for `tval` if there is a match, and
+// the `mcontrol` variant of the trigger used for the match.
+private function match_mcontrol6(
+  idx     : trigger_index,
+  t       : MControl6,
+  priv    : Privilege,
+  payload : MemoryTriggerPayload
+) -> option((xlenbits, MControl_Variant)) = {
+
+  if not(is_mcontrol6_enabled(t, priv)) then return None();
 
   let chain_info : string = if t.chain then "in-chain" else "chain-terminating";
 
@@ -332,7 +335,7 @@ private function match_mcontrol6(
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory execute address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Fetch_Address)
       } else None(),
 
     // Since at this point both the PC and the instruction and its
@@ -346,12 +349,12 @@ private function match_mcontrol6(
         then print_log("Matched " ^ chain_info ^ " memory execute address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
 
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Fetch_Address)
       } else if t.execute & t.select == Compare_Data & compare_value(t.t_match, t.size, maskmax, inst, width, t.tdata2) then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory execute data trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Fetch_Data)
       } else None(),
     TriggerAddress(addr_type, addr, width) => {
       let addr_type_match : bool = match addr_type {
@@ -362,35 +365,41 @@ private function match_mcontrol6(
       let size_match : bool = compare_access_size(t.size, width);
       if addr_type_match & size_match & t.select == Compare_Address then {
         let compare_result = compare_address(t.t_match, maskmax, match_all, addr, width, t.tdata2);
-        if is_some(compare_result) then {
-          if get_config_print_trigger()
-          then print_log("Matched " ^ chain_info ^ " memory address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
-          trigger_match_callback(idx);
-        };
-        compare_result
+        match compare_result {
+          Some(addr) => {
+            if get_config_print_trigger()
+            then print_log("Matched " ^ chain_info ^ " memory address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
+            trigger_match_callback(idx);
+            Some(addr, MControl_Data_Address)
+          },
+          None() => None(),
+        }
       } else None()
     },
     TriggerStore(addr, data, width) =>
       if t.store & t.select == Compare_Address & compare_access_size(t.size, width) then {
         let compare_result = compare_address(t.t_match, maskmax, match_all, addr, width, t.tdata2);
-        if is_some(compare_result) then {
-          if get_config_print_trigger()
-          then print_log("Matched " ^ chain_info ^ " memory store address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
-          trigger_match_callback(idx);
-        };
-        compare_result
+        match compare_result {
+          Some(addr) => {
+            if get_config_print_trigger()
+            then print_log("Matched " ^ chain_info ^ " memory store address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
+            trigger_match_callback(idx);
+            Some(addr, MControl_Data_Address)
+          },
+          None() => None(),
+        }
       } else if t.store & t.select == Compare_Data & compare_value(t.t_match, t.size, maskmax, data, width, t.tdata2) then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory store data trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Store_Data)
       } else None(),
     TriggerLoadData(addr, data, width) =>
       if t.load & t.select == Compare_Data & compare_value(t.t_match, t.size, maskmax, data, width, t.tdata2) then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory load data trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Load_Data)
       } else None(),
     TriggerAMOData(addr, loaded, stored, width) => {
       if not((t.load | t.store) & t.select == Compare_Data) then return None();
@@ -401,7 +410,9 @@ private function match_mcontrol6(
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory data trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        // Since `TriggerAMOData` is implemented as an after trigger,
+        // it is marked as `Load_Data` for trigger priority purposes.
+        Some(addr, MControl_Load_Data)
       } else None()
     },
   }
@@ -438,65 +449,135 @@ private function match_memory_triggers(
   var chain_state : loop_chain_state =
     if trigger_is_in_chain(triggers[0]) then InChainWithMatch else NotInChain;
 
-  // The loop takes the last matching trigger.
+  // The chain's priority is that of the lowest priority trigger in
+  // the chain.  This is reset for each chain.
+  var chain_priority : trigger_priority = max_trigger_priority;
+
+  // The loop takes the highest priority matching chain.
   var matched_info : option(pending_trigger_info) = None();
+
+  // The priority of `matched_info`.
+  var matched_prio : trigger_priority = min_trigger_priority;
 
   foreach (i from 0 to num_triggers - 1) {
     match triggers[i] {
       T_mcontrol6(t) => {
-        // Only do a match if there is no existing match and we're not
-        // prevented by chain conditions.
-        let match_result = if   is_none(t.match_info) & chain_state != InChainWithoutMatch
-                           then match match_mcontrol6(i, t, priv, payload) {
-                             None()     => None(),
-                             Some(tval) => Some(tval, is_gva, hit),
-                           } else t.match_info;
+
+        // Compute the match for this trigger.
+        let match_result : option(mcontrol_match_info) = match t.match_info {
+          None() =>
+            // There is no existing match; only do a match if not
+            // prevented by chain conditions.
+            if chain_state != InChainWithoutMatch
+            then match match_mcontrol6(i, t, priv, payload) {
+              None() => None(),
+              Some(tval, mvariant) => {
+                chain_priority = min(chain_priority, mcontrol_priority(mvariant));
+                Some(struct { tval, is_gva, hit, mvariant, chain_priority, priv })
+              },
+            } else None(),
+          Some(struct { chain_priority = trig_priority, _ }) => {
+            // Update the chain priority from the existing match.
+            assert(chain_state == NotInChain | chain_state == InChainWithMatch);
+            // The chain priority should only decrease along the chain.
+            assert(trig_priority <= chain_priority);
+            chain_priority = trig_priority;
+            t.match_info
+          },
+        };
+
         triggers[i] = T_mcontrol6({t with match_info = match_result});
 
         // Set `matched_info` only if the match of the chain is of the
         // same type as `hit`.  This ensures that `before` searches
         // find `before` matches, and similarly for `after`. This assumes
-        // the invariant in the above assertion for `hit`.
+        // the invariant in the above assertion for `hit`.  Also
+        // ensure that the match occurred at the privilege being
+        // searched for.
+
         match chain_state {
           NotInChain =>
             if t.chain then {
               chain_state = if is_some(match_result) then InChainWithMatch else InChainWithoutMatch;
-            } else match match_result {
-              None()                => (),
-              Some(tval, is_gva, h) => if h == hit then matched_info = Some(t.action, i, tval, is_gva),
+            } else {
+              // `match_result` might have been from an existing match
+              // that is not enabled anymore.
+              if is_mcontrol6_enabled(t, priv) then {
+                match match_result {
+                  None() => (),
+                  Some(struct { tval, is_gva, hit = h, chain_priority = prio, priv = match_priv, _ }) =>
+                    if h == hit & match_priv == priv & (is_none(matched_info) | prio > matched_prio) then {
+                      matched_info = Some(t.action, i, tval, is_gva);
+                      matched_prio = prio;
+                    },
+                }
+              };
+              chain_priority = max_trigger_priority;
             },
           InChainWithoutMatch => {
             // This trigger should not have matched yet.
             assert(is_none(match_result));
-            if not(t.chain) then chain_state = NotInChain;
+            if not(t.chain) then {
+              chain_state = NotInChain;
+              chain_priority = max_trigger_priority;
+            };
           },
           InChainWithMatch =>
             if t.chain then {
               if is_none(match_result) then chain_state = InChainWithoutMatch;
             } else {
-              chain_state = NotInChain;
               // The chain ended.
-              match match_result {
-                None()                => (),
-                Some(tval, is_gva, h) => if h == hit then matched_info = Some(t.action, i, tval, is_gva),
+              chain_state = NotInChain;
+              chain_priority = max_trigger_priority;
+              if is_mcontrol6_enabled(t, priv) then {
+                match match_result {
+                  None() => (),
+                  Some(struct { tval, is_gva, hit = h, chain_priority = prio, priv = match_priv, _ }) => {
+                    if h == hit & match_priv == priv & (is_none(matched_info) | prio > matched_prio) then {
+                      matched_info = Some(t.action, i, tval, is_gva);
+                      matched_prio = prio;
+                    }
+                  },
+                }
               }
             }
         }
       },
-      _ => chain_state = NotInChain,
+      _ => {
+        chain_state = NotInChain;
+        chain_priority = max_trigger_priority;
+      },
     }
   };
 
   matched_info
 }
 
-function clear_mcontrol6_match_info() -> unit = {
+// This is called to clear load-data matches for an instruction that
+// needs to trap based on loaded data (e.g. SSPOPCHK).  This function
+// is called before the trap, so any matched load-data trigger should
+// still be enabled.
+//
+// If this trigger is part of a chain, this would have been the last
+// trigger to match in the chain, so clearing the trigger's match
+// doesn't create an invalid chain.  TODO: assert this. If this is not
+// correct, then the chain validity assert in `update_triggers()`
+// will fail.
+
+function clear_recent_mcontrol6_load_data_matches(priv : Privilege) -> unit = {
   if not(currentlyEnabled(Ext_Sdtrig)) then return ();
 
   foreach (i from 0 to num_triggers - 1) {
     match triggers[i] {
-      T_mcontrol6(s) => triggers[i] = T_mcontrol6({s with match_info = None()}),
-      _              => (),
+      T_mcontrol6(s) =>
+        match s.match_info {
+          None() => (),
+          Some(struct { mvariant, priv = match_priv, _ }) =>
+            // Since this function is called before the trap, the privilege should match.
+            if mvariant == MControl_Load_Data & priv == match_priv
+            then triggers[i] = T_mcontrol6({s with match_info = None()}),
+        },
+      _ => (),
     }
   }
 }
@@ -529,22 +610,48 @@ function match_memory_trigger_after(priv : Privilege, payload : MemoryTriggerPay
 function fire_pending_before_triggers(_pti : pending_trigger_info) -> unit = {
   assert(num_triggers > 0);
 
+  // Scan the triggers to compute the highest priority among those
+  // pending.  The second scan below will fire those at this priority.
+  //
+  // It would be better to maintain the highest priority
+  // incrementally, leveraging the existing matching loops for each
+  // trigger type, and remove the need for the first scan.  This is
+  // left for a future refactor.
+
+  var max_pending_priority : trigger_priority = min_trigger_priority;
+
+  foreach (i from 0 to num_triggers - 1) {
+    let t = triggers[i];
+    match triggers[i] {
+      T_mcontrol6(s) if not(s.chain) => match s.match_info {
+        Some(struct { hit, chain_priority, _ }) if hit == Hit_before =>
+          max_pending_priority = max(max_pending_priority, chain_priority),
+        _ => (),
+      },
+      _ => (),
+    }
+  };
+
+  // This function can only be called if there is a trigger to fire.
+  assert(max_pending_priority != min_trigger_priority);
+
   foreach (i from 0 to num_triggers - 1) {
     let t = triggers[i];
     match triggers[i] {
       T_mcontrol6(s) => match s.match_info {
-        None()          => (),
-        Some(_, _, hit) => {
-          // Set hit only on triggers that terminate a chain since they are the ones
-          // that fire; the action on the other triggers is ignored.
-          let s = if not(s.chain) & hit == Hit_before then {
-                    if get_config_print_trigger()
-                    then print_log("Fired " ^ trigger_name(t) ^ " at index #" ^ dec_str(i) ^ " with action " ^ trigger_action_name(s.action));
-                    trigger_fire_callback(i);
-                    {s with hit}
-                  } else s;
-          triggers[i] = T_mcontrol6({s with match_info = None()});
-        },
+        Some(struct {hit, chain_priority, _ }) if hit == Hit_before =>
+          if not(s.chain) & chain_priority == max_pending_priority then {
+            // Set hit only on triggers that terminate a chain since they are the ones
+            // that fire; the action on the other triggers is ignored.
+            if   get_config_print_trigger()
+            then print_log("Fired " ^ trigger_name(t) ^ " at index #" ^ dec_str(i) ^ " with action " ^ trigger_action_name(s.action));
+            trigger_fire_callback(i);
+            triggers[i] = T_mcontrol6({s with hit, match_info = None()})
+          } else {
+            // This trigger cannot fire, so clear its match.
+            triggers[i] = T_mcontrol6({s with match_info = None()})
+          },
+        _ => (),
       },
       _ => (),
     };
@@ -566,12 +673,10 @@ private function fire_trigger_after(idx : trigger_index) -> bool = {
       (T_etrigger({t with pending = false}), t.action, true)
     },
     T_mcontrol6(t) => match t.match_info {
-      Some(_, _, hit) => {
-        // We could have chains with mixed `before` and `after`
-        // timing; these can only fire `after`.  For partially matched
-        // `before` triggers, this resets their match state; for
-        // matched triggers it also sets `hit`.
-        assert(t.chain | hit == Hit_imm_after);
+      Some(_) => {
+        // The `hit` and match `priv` are checked in the caller.  This
+        // only needs to ensure that only the terminating trigger in a
+        // chain is the one that fires.
         let fire = not(t.chain);
         (T_mcontrol6({t with
            hit = if fire then Hit_imm_after else t.hit,
@@ -579,7 +684,7 @@ private function fire_trigger_after(idx : trigger_index) -> bool = {
          }), t.action, fire)
       },
       // Shouldn't really get this case, since it is handled in the caller.
-      None()          => (T_mcontrol6(t), t.action, false),
+      None() => (T_mcontrol6(t), t.action, false),
     },
     T_disabled(_) => internal_error(__FILE__, __LINE__, "Disabled triggers cannot fire."),
   };
@@ -604,6 +709,42 @@ function find_highest_priority_pending_trigger(priv : Privilege) -> option(pendi
 
   assert(num_triggers > 0);
 
+  // See the note in `fire_pending_before_triggers()` about making
+  // this more efficient.
+
+  var max_pending_priority : trigger_priority = min_trigger_priority;
+
+  foreach (i from 0 to num_triggers - 1) {
+    match triggers[i] {
+      T_disabled(_) => (),
+      T_icount(t) =>
+        if t.pending & icount_match(t, priv, prevent_reentrance(TA_Breakpoint, priv)) then {
+          max_pending_priority = max(max_pending_priority, t.priority);
+        },
+      T_itrigger(t) =>
+        if t.pending & not(prevent_reentrance(t.action, priv)) then {
+          max_pending_priority = max(max_pending_priority, t.priority);
+        },
+      T_etrigger(t) =>
+        if t.pending & not(prevent_reentrance(t.action, priv)) then {
+          max_pending_priority = max(max_pending_priority, t.priority);
+        },
+      T_mcontrol6(t) =>
+        if not(t.chain) then match t.match_info {
+          Some(struct {hit, chain_priority, priv = match_priv, _ }) =>
+            if hit == Hit_imm_after & match_priv == priv then {
+              max_pending_priority = max(max_pending_priority, chain_priority)
+            },
+          None() => (),
+        },
+    }
+  };
+
+  if max_pending_priority == min_trigger_priority then {
+    // There is no trigger at this priority.
+    return None();
+  };
+
   // TODO: When TA_Enter_Debug when Sdext is supported and TA_Enter_Debug
   // and TA_Breakpoint actions are both pending, make both actions
   // take place.
@@ -626,8 +767,9 @@ function find_highest_priority_pending_trigger(priv : Privilege) -> option(pendi
       T_disabled(_) => (),
       T_icount(t) => {
         assert(t.pending ==> t.active);
-        // icount triggers fire in a mode where the trigger is enabled.
         if t.pending & icount_match(t, priv, prevent_reentrance(TA_Breakpoint, priv)) then {
+          // This trigger has the highest priority.
+          assert(t.priority == max_pending_priority);
           found_pending = true;
           pending_index  = i;
           pending_action = t.action;
@@ -641,6 +783,8 @@ function find_highest_priority_pending_trigger(priv : Privilege) -> option(pendi
       },
       T_itrigger(t) =>
         if t.pending & not(prevent_reentrance(t.action, priv)) then {
+          // This trigger has the highest priority.
+          assert(t.priority == max_pending_priority);
           found_pending = true;
           pending_index  = i;
           pending_action = t.action;
@@ -653,6 +797,8 @@ function find_highest_priority_pending_trigger(priv : Privilege) -> option(pendi
         },
       T_etrigger(t) =>
         if t.pending & not(prevent_reentrance(t.action, priv)) then {
+          // This trigger has the highest priority.
+          assert(t.priority == max_pending_priority);
           found_pending = true;
           pending_index  = i;
           pending_action = t.action;
@@ -665,27 +811,24 @@ function find_highest_priority_pending_trigger(priv : Privilege) -> option(pendi
         },
       T_mcontrol6(t) => {
         match t.match_info {
-          Some(tval, is_gva, _) => {
-            // Since these triggers matched, their reentrancy condition
-            // should not have changed. For `before` triggers, the
-            // instruction did not execute, so there should be no change;
-            // for `after` triggers (that apply to Loads and AMOs), the
-            // instruction retired successfully.  Partially matched
-            // chains should have been removed by `update_triggers()`.
-            assert(not(prevent_reentrance(t.action, priv)));
-            // Though these triggers matched, they may not actually
-            // fire due to chain conditions.
-            let fired = fire_trigger_after(i);
-            if fired then {
-              found_pending = true;
-              pending_index  = i;
-              pending_action = t.action;
-              if pending_action == TA_Breakpoint then {
-                pending_tval   = tval;
-                pending_is_gva = is_gva;
+          Some(struct { tval, is_gva, hit, chain_priority, priv = match_priv, _ }) =>
+            if hit == Hit_imm_after
+              & match_priv == priv
+              & chain_priority == max_pending_priority
+            then {
+              // Though these triggers matched, they may not actually
+              // fire due to chain conditions.
+              let fired = fire_trigger_after(i);
+              if fired then {
+                found_pending = true;
+                pending_index  = i;
+                pending_action = t.action;
+                if pending_action == TA_Breakpoint then {
+                  pending_tval   = tval;
+                  pending_is_gva = is_gva;
+                };
               };
-            };
-          },
+            },
           None()  => (),
         }
       },
@@ -744,6 +887,8 @@ function update_triggers() -> unit = {
                                  triggers[i] = T_mcontrol6({s with match_info = None()})
                                } else chain_state = new_chain_state(s),
         InChainWithMatch    => if s.chain then {
+                                 // This will fail if `clear_recent_mcontrol6_load_data_matches()`
+                                 // breaks chain validity.
                                  assert(is_some(s.match_info))                  // part of same matched chain
                                } else chain_state = new_chain_state(s),
         NotInChain          => if s.chain then {                                // badly terminated chain

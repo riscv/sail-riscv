@@ -99,7 +99,7 @@ function clause execute SSPOPCHK(rs1) = {
       if X(rs1) != data then {
         // The read above may have matched a load-data trigger.
         // We drop the match, since SSPOPCHK traps here and never retires.
-        clear_mcontrol6_match_info();
+        clear_recent_mcontrol6_load_data_matches(cur_privilege);
         trap(make_shadow_stack_exception())
       } else {
         ssp = ssp + width;
