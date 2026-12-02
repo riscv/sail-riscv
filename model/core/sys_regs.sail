@@ -159,7 +159,7 @@ private function legalize_misa(m : Misa, v : xlenbits) -> Misa = {
 // When `misa` is written, update these other CSRs as well.  This is
 // for efficiency; the alternative is to legalize these CSRs against
 // the latest `misa` whenever they are read, which is particularly
-// inefficient for since `mstatus` and the interrupt registers are
+// inefficient since `mstatus` and the interrupt registers are
 // read very often.
 val update_mstatus_for_misa : unit -> unit
 val update_mideleg_for_misa : unit -> unit
