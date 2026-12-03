@@ -123,7 +123,7 @@ let sys_implicit_vs_pte_access_sets_gstage_d : bool = config extensions.H.implic
 let sys_writable_hpm_counters : bits(32) = config base.writable_hpm_counters
 
 // Supervisor timecmp
-function clause currentlyEnabled(Ext_Sstc) = hartSupports(Ext_Sstc)
+function clause currentlyEnabled(Ext_Sstc) = hartSupports(Ext_Sstc) & currentlyEnabled(Ext_S)
 
 // This function allows an extension to veto a write to Misa
 // if it would violate an alignment restriction on
