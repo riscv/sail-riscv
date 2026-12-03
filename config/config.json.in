@@ -393,6 +393,24 @@
       // succeed, and even for loads the resulting `xtval` may depend
       // on this setting.
       "order_decreasing": false,
+      // When virtual memory is active, the handling of misaligned
+      // accesses that straddle page boundaries can be specified.
+      // These settings are ignored if the setting for the access type
+      // under `"memory.misaligned.exceptions"` above is not set to
+      // `{"None": null}`.
+      "page_straddle": {
+        // When this is set to true, misaligned accesses are split
+        // into per-page accesses, and both accesses are performed.
+        // When set to false, only the first page (according to the
+        // value of `"order_decreasing"` above) is translated.  If the
+        // translation results in a fault, that fault is reported,
+        // otherwise the exception in `"exception"` is reported.
+        "allow_split": true,
+        // This can be set to one of `"AlignmentException"` or
+        // `"AccessFault"`.  This field is ignored if `"allow_split"`
+        // above is set to true.
+        "exception": "AlignmentException"
+      },
       // If a misaligned access was specified to have no fault in
       // `exceptions` above, the PMAs for the access, including the
       // optional Misaligned Atomicity Granule (MAG) PMA, specify how
