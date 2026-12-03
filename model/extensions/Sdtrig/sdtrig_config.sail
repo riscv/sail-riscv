@@ -44,7 +44,7 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
   let cfg : trigger_config = match find_trigger_config_at(tt, idx, configured_triggers) {
     None() => {
       if get_config_print_trigger()
-      then print_log("Cannot create trigger type " ^ trig_type_name(tt) ^ "at index " ^ dec_str(idx) ^ ".");
+      then print_log("Cannot create trigger type " ^ trig_type_name(tt) ^ " at index " ^ dec_str(idx) ^ ".");
       return make_disabled_trigger(tdata1, tdata2, textra)
     },
     Some(cfg) => cfg,

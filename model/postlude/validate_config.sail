@@ -631,20 +631,20 @@ private function check_textra_config(idx : nat, opt_cfg : option(textra_config))
     Some(cfg) => {
       if (cfg.mhselect.mcontext_match : bool) & not(config extensions.Sdtrig.mcontext.supported : bool) then {
         valid = false;
-        print_endline("`extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].textra_cfg.mhselect.mcontext_match` is enabled but the `mcontext` CSR is not supported: mcontext matching requires `mcontext`.");
+        print_endline("`extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].textra_cfg.mhselect.mcontext_match` is enabled but the `mcontext` CSR is not supported: mcontext matching requires `mcontext`.");
       };
       if (cfg.mhselect.vmid_match : bool) & not(config extensions.H.supported : bool) then {
         valid = false;
-        print_endline("`extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].textra_cfg.mhselect.vmid_match` is enabled but the H extension is not supported: VMID matching requires H.");
+        print_endline("`extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].textra_cfg.mhselect.vmid_match` is enabled but the H extension is not supported: VMID matching requires H.");
       };
       if (cfg.sselect.scontext_match : bool)
         & (not(config extensions.S.supported : bool) | not(config extensions.Sdtrig.scontext.supported : bool)) then {
         valid = false;
-        print_endline("`extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].textra_cfg.sselect.scontext_match` is enabled but S or the `scontext` CSR is not supported: scontext matching requires both.");
+        print_endline("`extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].textra_cfg.sselect.scontext_match` is enabled but S or the `scontext` CSR is not supported: scontext matching requires both.");
       };
       if (cfg.sselect.asid_match : bool) & not(config extensions.S.supported : bool) then {
         valid = false;
-        print_endline("`extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].textra_cfg.sselect.asid_match` is enabled but the S extension is not supported: ASID matching requires S.");
+        print_endline("`extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].textra_cfg.sselect.asid_match` is enabled but the S extension is not supported: ASID matching requires S.");
       };
     },
   };
@@ -660,16 +660,16 @@ private function check_trigger_config(idx : nat, cfg : trigger_config, reserved_
       let maskmax = c.maskmax6;
       if maskmax <= 0 | maskmax >= xlen then {
         valid = false;
-        print_endline("`extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].maskmax6` is set to " ^ dec_str(maskmax) ^ ", but needs to be between 1 and `xlen` - 1 (" ^ dec_str(xlen - 1) ^ "), inclusive.");
+        print_endline("`extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].maskmax6` is set to " ^ dec_str(maskmax) ^ ", but needs to be between 1 and `xlen` - 1 (" ^ dec_str(xlen - 1) ^ "), inclusive.");
       };
       if xlen == 32 then {
         if c.supported_data_access_sizes.bits48 then {
           valid = false;
-          print_endline("`extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].supported_data_access_sizes.bits48` is enabled on RV32, but data triggers cannot match accesses wider than XLEN (= 32).");
+          print_endline("`extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].supported_data_access_sizes.bits48` is enabled on RV32, but data triggers cannot match accesses wider than XLEN (= 32).");
         };
         if c.supported_data_access_sizes.bits64 then {
           valid = false;
-          print_endline("`extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].supported_data_access_sizes.bits64` is enabled on RV32, but data triggers cannot match accesses wider than XLEN (= 32).");
+          print_endline("`extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].supported_data_access_sizes.bits64` is enabled on RV32, but data triggers cannot match accesses wider than XLEN (= 32).");
         };
       };
 
@@ -683,7 +683,7 @@ private function check_trigger_config(idx : nat, cfg : trigger_config, reserved_
     itrigger(c) => {
       if (c.supported_interrupts & reserved_interrupt_mask) != zeros() then {
         valid = false;
-        print_endline("Bits for reserved interrupts are set in `extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].supported_interrupts`.");
+        print_endline("Bits for reserved interrupts are set in `extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].supported_interrupts`.");
       };
       valid = check_textra_config(idx, c.textra_cfg) & valid;
     },
@@ -691,7 +691,7 @@ private function check_trigger_config(idx : nat, cfg : trigger_config, reserved_
     etrigger(c) => {
       if (c.supported_exceptions & reserved_exception_mask()[xlen - 1 .. 0]) != zeros() then {
         valid = false;
-        print_endline("Bits for reserved exceptions are set in `extensions.Sdtrig.trigger[" ^ dec_str(idx) ^ "].supported_exceptions`.");
+        print_endline("Bits for reserved exceptions are set in `extensions.Sdtrig.triggers[" ^ dec_str(idx) ^ "].supported_exceptions`.");
       };
       valid = check_textra_config(idx, c.textra_cfg) & valid;
     },
@@ -736,23 +736,23 @@ private function tselects_mask(trig_idx : nat, idxs : list(config_trigger_index)
       } else tselects_mask(trig_idx, rest, [mask with i = bitone]),
   }
 
-// This function returns true if a `trigger_config` in `cfgs` of the same `Trig_Type` has a `tselect` index in `mask`.
+// This function returns true if a `trigger_config` in `cfgs` of the same `Trig_Type` has a `tselect` index in `orig_tselects`.
 private function overlaps_same_type(orig_idx : nat, tt : Trig_Type, orig_tselects : bits(max_num_triggers), chk_idx : nat, cfgs : list(trigger_config)) -> bool =
   match cfgs {
     [||]      => false,
     c :: rest => {
-      var valid : bool = true;
+      var overlap : bool = false;
       if trigger_type_of_config(c) == tt then {
         let cur_tselects : bits(max_num_triggers) = indices_to_bits(tselects_of_config(c));
         match least_significant_one(cur_tselects & orig_tselects) {
           None()   => (),
           Some(ts) => {
-            valid = false;
+            overlap = true;
             print_endline("Trigger objects #" ^ dec_str(orig_idx) ^ " and #" ^ dec_str(chk_idx) ^ " in `extensions.Sdtrig.triggers` specify " ^ trig_type_name(tt) ^ " triggers that overlap at `tselect` index " ^ dec_str(ts) ^ ": every `tselect` index can have only one trigger object of a given trigger type.");
           },
         };
       };
-      valid & overlaps_same_type(orig_idx, tt, orig_tselects, chk_idx + 1, rest)
+      overlap | overlaps_same_type(orig_idx, tt, orig_tselects, chk_idx + 1, rest);
     },
   }
 
