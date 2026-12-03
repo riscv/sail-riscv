@@ -234,6 +234,9 @@ enum XipReadType = {
 function read_mip(read_type : XipReadType) -> Minterrupts =
   match read_type {
     IncludePlatformInterrupts => {
+      // TODO: currently, `misa.{S,H}` checks are done within the
+      // external interrupt controllers.  Those checks need to be
+      // moved to within the hart.
       let platform_interrupts =
         supported_interrupts_mask([external_interrupts_pending(hgeie) with
           SSI = if currentlyEnabled(Ext_S) then supervisor_software_interrupt_pending() else 0b0,
@@ -305,6 +308,34 @@ function update_mip() -> unit = {
 
 function write_mip(value : xlenbits) -> unit = {
   mip = legalize_mip(mip, value);
+}
+
+// When `misa` is written, these functions legalize the corresponding CSR values.
+
+function update_mip_for_misa() = {
+  mip = legalize_mip(mip, mip.bits);
+  csr_write_callback(csr_name_map("mip"), mip.bits);
+}
+
+function update_mie_for_misa() = {
+  mie = legalize_mie(mie, mie.bits);
+  csr_write_callback(csr_name_map("mie"), mie.bits);
+}
+
+function update_mideleg_for_misa() = {
+  mideleg = legalize_mideleg(mideleg, mideleg.bits);
+  let csr_reg = csr_name_map("mideleg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    csr_write_callback(csr_reg, mideleg.bits);
+  }
+}
+
+function update_medeleg_for_misa() = {
+  medeleg = legalize_medeleg(medeleg, medeleg.bits);
+  let csr_reg = csr_name_map("medeleg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    long_csr_write_callback(csr_reg, csr_name_map("medelegh"), medeleg.bits);
+  }
 }
 
 function clause read_CSR(0x304) = mie.bits
