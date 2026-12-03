@@ -162,13 +162,19 @@ private function legalize_misa(m : Misa, v : xlenbits) -> Misa = {
 // inefficient since `mstatus` and the interrupt registers are
 // read very often.
 val update_mstatus_for_misa : unit -> unit
+val update_menvcfg_for_misa : unit -> unit
+val update_mseccfg_for_misa : unit -> unit
 val update_mideleg_for_misa : unit -> unit
 val update_medeleg_for_misa : unit -> unit
 val update_mie_for_misa     : unit -> unit
 val update_mip_for_misa     : unit -> unit
 
 function update_csrs_for_misa() -> unit = {
+  // Though CSR Field Modulation provides flexibility, these updates
+  // are in the order of dependencies (e.g. `mip` depends on `menvcfg`).
   update_mstatus_for_misa();
+  update_menvcfg_for_misa();
+  update_mseccfg_for_misa();
   update_mideleg_for_misa();
   update_medeleg_for_misa();
   update_mie_for_misa();
@@ -487,6 +493,14 @@ private function legalize_mseccfg(o : Seccfg, v : bits(64)) -> Seccfg = {
 
 register mseccfg : Seccfg = legalize_mseccfg(Mk_Seccfg(zeros()), zeros())
 
+function update_mseccfg_for_misa() -> unit = {
+  mseccfg = legalize_mseccfg(mseccfg, mseccfg.bits);
+  let csr_reg = csr_name_map("mseccfg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    long_csr_write_callback(csr_reg, csr_name_map("mseccfgh"), mseccfg.bits);
+  }
+}
+
 mapping clause csr_name_map = 0x747  <-> "mseccfg"
 mapping clause csr_name_map = 0x757  <-> "mseccfgh"
 
@@ -634,6 +648,14 @@ private function legalize_senvcfg(o : SEnvcfg, v : bits(64)) -> SEnvcfg = {
 
 // Initialised to legal values in case some bits are hard-coded to 1.
 register menvcfg : MEnvcfg = legalize_menvcfg(Mk_MEnvcfg(zeros()), zeros())
+
+function update_menvcfg_for_misa() -> unit = {
+  menvcfg = legalize_menvcfg(menvcfg, menvcfg.bits);
+  let csr_reg = csr_name_map("menvcfg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    long_csr_write_callback(csr_reg, csr_name_map("menvcfgh"), menvcfg.bits);
+  }
+}
 
 private function legalize_henvcfg(h : HEnvcfg, v : bits(64)) -> HEnvcfg = {
   let v = Mk_HEnvcfg(v);

@@ -324,12 +324,18 @@ function update_mie_for_misa() = {
 
 function update_mideleg_for_misa() = {
   mideleg = legalize_mideleg(mideleg, mideleg.bits);
-  csr_write_callback(csr_name_map("mideleg"), mideleg.bits);
+  let csr_reg = csr_name_map("mideleg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    csr_write_callback(csr_reg, mideleg.bits);
+  }
 }
 
 function update_medeleg_for_misa() = {
   medeleg = legalize_medeleg(medeleg, medeleg.bits);
-  long_csr_write_callback(csr_name_map("medeleg"), csr_name_map("medelegh"), medeleg.bits);
+  let csr_reg = csr_name_map("medeleg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    long_csr_write_callback(csr_reg, csr_name_map("medelegh"), medeleg.bits);
+  }
 }
 
 function clause read_CSR(0x304) = mie.bits
