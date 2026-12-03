@@ -6,16 +6,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // =======================================================================================
 
-// The maximum number of triggers that can be configured.  This is
-// primarily used to restrict the representation of indices in the
-// configuration to small integers, as opposed to using natural
-// numbers.  If you are changing this value, please also update
-// the comment in `config.json.in` specifying the maximum value
-// for `extensions.Sdtrig.num_triggers`.
-type max_num_triggers : Int = 128
-let max_num_triggers = sizeof(max_num_triggers)
-type config_trigger_index = range(0, max_num_triggers - 1)
-
 // The types used for the configuration file.  These try to capture
 // the optionality in the trigger configuration.
 

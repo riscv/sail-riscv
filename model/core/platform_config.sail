@@ -254,10 +254,20 @@ let sdtrig_has_hcontext : bool = config extensions.Sdtrig.hcontext.supported
 let sdtrig_has_scontext : bool = config extensions.Sdtrig.scontext.supported
 let sdtrig_has_textra   : bool = config extensions.Sdtrig.textra.supported
 
+// The maximum number of triggers that can be configured.  This is
+// primarily used to restrict the representation of indices in the
+// configuration to small integers, as opposed to using natural
+// numbers.  If you are changing this value, please also update
+// the comment in `config.json.in` specifying the maximum value
+// for `extensions.Sdtrig.num_triggers`.
+type max_num_triggers : Int = 128
+let max_num_triggers = sizeof(max_num_triggers)
+type config_trigger_index = range(0, max_num_triggers - 1)
+
 type num_triggers : Int = config extensions.Sdtrig.num_triggers
 // The number of bits to index the triggers needs to fit into `tselect`,
 // but for practical reasons is constrained to be much smaller.
-constraint 0 <= num_triggers <= 16
+constraint 0 <= num_triggers <= max_num_triggers
 let num_triggers = sizeof(num_triggers)
 
 enum Sdtrig_breakpoint_reentrancy = {
