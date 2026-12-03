@@ -49,6 +49,9 @@
     specified, see `base.envcfg.menvcfg_legal_cbie`,
     `base.envcfg.senvcfg_legal_cbie` and `base.envcfg.henvcfg_legal_cbie`.
     Writes of unsupported encodings now leave the field unchanged.
+  - `platform.wfi_available_to_user_mode` now also applies to VU-mode, and
+    `platform.wfi_is_nop` now also applies to VS-mode and VU-mode when
+    `mstatus.TW`=1.
 
 - The command line interface has been updated:
   - The `--version` command-line option now shows the `git` version
@@ -82,6 +85,7 @@
   - https://github.com/riscv/sail-riscv/pull/2152 : fix handling of illegal overlapping groups if the EEWs differ for `vfwmacc.vf`, `vfwnmacc.vf`, `vfwmsac.vf`, `vfwnmsac.vf`.
   - https://github.com/riscv/sail-riscv/pull/2153 : fix handling of illegal overlapping groups for compare instructions including `vmadc`/`vmsbc`
   - https://github.com/riscv/sail-riscv/issues/2156 : hideleg.LCOFI stayed writable while mideleg.LCOFI was 0
+  - https://github.com/riscv/sail-riscv/issues/2157 : `platform.wfi_is_nop` was ignored in VS-mode and VU-mode
   - https://github.com/riscv/sail-riscv/pull/2163 : A trapping SSPOPCHK instruction should not fire a load-data `mcontrol6` trigger
 
 # Release notes for version 0.16
