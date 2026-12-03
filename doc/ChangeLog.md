@@ -87,6 +87,7 @@
   - https://github.com/riscv/sail-riscv/issues/2156 : hideleg.LCOFI stayed writable while mideleg.LCOFI was 0
   - https://github.com/riscv/sail-riscv/issues/2157 : `platform.wfi_is_nop` was ignored in VS-mode and VU-mode
   - https://github.com/riscv/sail-riscv/pull/2163 : A trapping SSPOPCHK instruction should not fire a load-data `mcontrol6` trigger
+  - https://github.com/riscv/sail-riscv/pull/2172 : SSAMOSWAP should be transformed like an AMO for `mtinst`/`htinst`
 
 # Release notes for version 0.16
 
