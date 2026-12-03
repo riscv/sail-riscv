@@ -1068,7 +1068,7 @@
       // The number of supported triggers.  This has to be
       // non-negative, and greater than 0 if Sdtrig is supported.  The
       // model does not support more than 128 triggers.
-      // Each index in the `tselects` field in each trigger in `"triggers"`
+      // Each index in the `"tselects"` field in each trigger in `"triggers"`
       // needs to range from 0 to `num_triggers - 1` inclusive.
       "num_triggers": 8,
       // `breakpoint_reentrancy` must be one of the below strings:
@@ -1097,7 +1097,31 @@
         // not supported.
         "width": @CONFIG_SDTRIG_SCONTEXT_WIDTH@
       },
-      // Triggers
+      // Triggers: This is specified as a list of trigger objects
+      // (i.e. JSON dicts), with each object describing an implemented
+      // trigger variant.  There can multiple objects per trigger type
+      // (e.g. there could be two `"mcontrol6"` objects, if one
+      // implemented variant uses `textra` and the other does not:
+      // these would use different values for their `"textra_cfg"`
+      // field, with the first using a `"Some"` object and the other
+      // using a `"None"`).  These trigger objects are named by the
+      // trigger type, e.g. `icount` triggers are defined with
+      // `"icount"` objects.  The `"tselects"` field of each trigger
+      // object specifies the `tselect` indices at which its
+      // implemented trigger variant can be accessed.
+      //
+      // These trigger objects need to have the following properties:
+      // - The indices in each `"tselects"` should not have
+      //   duplicates, and should be within range (see `"num_triggers"`
+      //   above).
+      //
+      // - No `tselect` index should have more than one trigger object
+      //  of the same base trigger type (e.g. there cannot be two or
+      //  more `"icount"` objects specifying the index 2 in their
+      //  `"tselects"`).
+      //
+      // - Each index from 0 and `num_triggers - 1` should appear in
+      //   at least one a trigger object.
       "triggers": [
         {
           "mcontrol6": {
@@ -1257,8 +1281,9 @@
         "max_chain_length": 4
       },
       "textra": {
-        // This must be true if any of the triggers has `uses_textra`
-        // enabled.  If this is false, the other settings are ignored.
+        // This must be true if any of the triggers has a "Some"
+        // object for its `"textra_cfg"`.  Otherwise, the other
+        // settings are ignored.
         "supported": true,
         // The number of implemented `mhvalue` and `svalue` bits. Bits
         // above these are read only zero. At most 6 and 16 on RV32,

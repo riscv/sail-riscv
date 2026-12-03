@@ -30,7 +30,7 @@
     `base.mideleg.read_only_one_bits`.
   - The configuration for the Sdtrig extension has been changed to enable
     per-trigger configuration, and enable different trigger variant combinations
-    to be available at different `tselect` indices; see `extension.Sdtrig.triggers`.
+    to be available at different `tselect` indices; see `extensions.Sdtrig.triggers`.
     As a result, the `extensions.Sdtrig.{icount,itrigger,etrigger}` fields
     have been removed.
   - The number of implemented bits of `scontext` and `hcontext`
