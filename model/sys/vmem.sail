@@ -592,6 +592,20 @@ $option --const-prop-mutrec translate_g_stage
 //
 // We save all the information in ExceptionContext in order to set the appropriate
 // CSR's according to the effective privilege mode and given faulting stage.
+//
+// The trap instruction register (mtinst/htinst) is set through excinst.
+// None means it may be transformed later by transform_exception_context
+// (if configured). Some(_) is written as is, so Some(0) means do not transform.
+// TODO: refactor this to make the intention clearer by getting rid of Some/None.
+//
+// Case      Failure                                                      excinst
+// Explicit  Any stage                                                    None
+// Implicit  PTE read or A/D update (PTW_No_Access)                       Some(0)
+// Implicit  G-Stage fail of a VS-Stage PTE address (PTW_Implicit_Error)  Some(pseudoinstruction) if htval != 0, else Some(0)
+//
+// Only explicit accesses may be transformed. The pseudoinstruction is required
+// whenever htval is nonzero, see https://github.com/riscv/riscv-isa-manual/issues/3577
+// for the zero case (PTW_Implicit_Error).
 private function build_exception_context(
   gva       : virtaddr,
   gpa       : gpabits,
