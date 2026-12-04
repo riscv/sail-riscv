@@ -1099,7 +1099,7 @@
       },
       // Triggers: This is specified as a list of trigger objects
       // (i.e. JSON dicts), with each object describing an implemented
-      // trigger variant.  There can multiple objects per trigger type
+      // trigger variant.  There can be multiple objects per trigger type
       // (e.g. there could be two `"mcontrol6"` objects, if one
       // implemented variant uses `textra` and the other does not:
       // these would use different values for their `"textra_cfg"`
@@ -1120,7 +1120,7 @@
       //  more `"icount"` objects specifying the index 2 in their
       //  `"tselects"`).
       //
-      // - Each index from 0 and `num_triggers - 1` should appear in
+      // - Each index from 0 to `num_triggers - 1` should appear in
       //   at least one a trigger object.
       "triggers": [
         {
