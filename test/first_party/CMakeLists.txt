@@ -138,6 +138,7 @@ add_first_party_test("test_misaligned_page_straddle_hlv_hsv_g_stage.S")
 add_first_party_test("test_misaligned_page_straddle_hlv_hsv_vs_stage.S")
 add_first_party_test("test_indexed_segment_store_eew_overlap.S")
 add_first_party_test("test_illegal_instr_xtval_no_zca.S")
+add_first_party_test("test_misaligned_lrsc_amo_page_fault.S")
 
 add_first_party_override_test("test_sew_elen_bound.S" "elen_32.json")
 add_first_party_override_test("test_satp_physaddr_bits.S" "satp_physaddr_bits.json")
@@ -231,6 +232,23 @@ foreach(idx RANGE 0 ${test_last} 4)
         COMMAND $<TARGET_FILE:sail_riscv_sim> ${simulator_options} --config ${config} --config-override ${override_config} ${elf}
     )
     set_property(TEST "first_party_${arch}_${test_source}"
+        PROPERTY LABELS TestAtBuildTime
+    )
+endforeach()
+
+# Also run the misaligned LR/SC/AMO test with the `lrsc` and `amo` settings of
+# `memory.misaligned.exceptions` reversed, reusing the ELFs built above.
+foreach(xlen 32 64)
+    set(arch "rv${xlen}d")
+    set(test_source "test_misaligned_lrsc_amo_page_fault.S")
+    add_test(
+        NAME "first_party_${arch}_${test_source}_reversed"
+        COMMAND $<TARGET_FILE:sail_riscv_sim>
+            --config "${CMAKE_BINARY_DIR}/config/${arch}_v256_e${xlen}.json"
+            --config-override "${CMAKE_CURRENT_SOURCE_DIR}/src/misaligned_lrsc_none_amo_access_fault.json"
+            "${arch}_${test_source}.elf"
+    )
+    set_property(TEST "first_party_${arch}_${test_source}_reversed"
         PROPERTY LABELS TestAtBuildTime
     )
 endforeach()

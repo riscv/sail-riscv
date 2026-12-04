@@ -92,16 +92,9 @@ function clause execute AMO(op, aq, rl, rs2, rs1, width, rd) = {
     None()    => (),
   };
 
-  if not(is_aligned_addr(vaddr, width)) then {
-    // Check if the model is configured to raise an exception based on
-    // the misaligned virtual address.
-    match plat_misaligned_exception(access, false) {
-      Some(AccessFault)        => return memory_exception(E_SAMO_Access_Fault(), bits_of(vaddr), access_info),
-      Some(AlignmentException) => return memory_exception(E_SAMO_Addr_Align(), bits_of(vaddr), access_info),
-      // No exception yet, but we may still get one based on the
-      // physical address after address translation and checking PMAs.
-      None()                   => (),
-    };
+  match check_misaligned_access(vaddr, width, access, access_info) {
+    Some(e) => return e,
+    None()  => (),
   };
 
   let (addr, pbmt) : (physaddr, page_based_mem_type) = match translateAddr(vaddr, access, eff_priv) {
