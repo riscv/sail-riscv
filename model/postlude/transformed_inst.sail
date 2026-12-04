@@ -31,6 +31,7 @@ private function transformed_instruction(insn : instruction) -> option(bits(32))
     LOADRES(aq, rl, _, width, rd)          => Some(encdec(LOADRES(aq, rl, zreg, width, rd))),
     STORECON(aq, rl, rs2, _, width, rd)    => Some(encdec(STORECON(aq, rl, rs2, zreg, width, rd))),
     AMO(op, aq, rl, rs2, _, width, rd)     => Some(encdec(AMO(op, aq, rl, rs2, zreg, width, rd))),
+    SSAMOSWAP(aq, rl, rs2, _, width, rd)   => Some(encdec(SSAMOSWAP(aq, rl, rs2, zreg, width, rd))),
     HLVTYPE(width, op, is_unsigned, _, rd) => Some(encdec(HLVTYPE(width, op, is_unsigned, zreg, rd))),
     HSV(width, _, rs2)                     => Some(encdec(HSV(width, zreg, rs2))),
     ZICBOM(cbop, _)                        => Some(encdec(ZICBOM(cbop, zreg))),
