@@ -1155,7 +1155,20 @@
               "vs": true,
               "vu": true
             },
-            // Allowed accesses.  TODO: document this once finalized.
+            // Allowed accesses.  This field controls the WARL status
+            // of the `load`, `store` and `execute` bits, and should
+            // have one of the following values:
+            // - `"Allow_Only_R"`: only the `load` bit can be written,
+            //   the others are read-only zero
+            // - `"Allow_Only_W"`, `"Allow_Only_X"`: similar to
+            //   `"Allow_Only_R"`, but for the `store` and `execute`
+            //   bits respectively
+            // - `"Allow_Only_RW"`: only the `load` and `store` bits
+            //   can be written, while `execute` is read-only zero
+            // - `"Allow_Only_RX"`, `"Allow_Only_WX"`: analogous to `"Allow_Only_RW"`
+            // - `"Allow_Any_One"`: only one of the bits may be set at a time
+            // - `"Allow_Any_Two"`: only two of the bits may be set at a time
+            // - `"Allow_All"`: any of the bits can be set
             "allowed_accesses": "Allow_All",
             // Whether the `chain` bit can be set. If false, the bit is read-only zero.
             "allow_chain": true,
