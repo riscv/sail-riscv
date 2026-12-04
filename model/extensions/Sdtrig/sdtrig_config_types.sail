@@ -51,7 +51,7 @@ struct allowed_modes = {
 
 private enum Allowed_Accesses = {
   Allow_Only_R, Allow_Only_W, Allow_Only_X,
-  Allow_Only_RorW, Allow_Only_RorX, Allow_Only_WorX,
+  Allow_Only_RW, Allow_Only_RX, Allow_Only_WX,
   Allow_Any_One, Allow_Any_Two, Allow_All,
 }
 
