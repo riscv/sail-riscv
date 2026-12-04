@@ -84,6 +84,7 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
           active = false,
           tdata2,
           textra,
+          priority = trigger_priority(tt),
         })
       } else {
         if get_config_print_trigger() then {
@@ -123,6 +124,7 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
           tdata2 = tdata2,
           textra,
           pending = false,
+          priority = trigger_priority(tt),
         })
       } else {
         if get_config_print_trigger() then {
@@ -163,6 +165,7 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
           tdata2 = tdata2,
           textra,
           pending = false,
+          priority = trigger_priority(tt),
         })
       } else {
         if get_config_print_trigger() then {
