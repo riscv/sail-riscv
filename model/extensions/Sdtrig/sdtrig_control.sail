@@ -432,6 +432,16 @@ mapping loop_chain_state_name : loop_chain_state <-> string = {
 
 overload to_str = {loop_chain_state_name}
 
+// NOTE:
+//
+// The implementation only uses `Hit_before` (1) and `Hit_imm_after`
+// (3) values for the hit field of `mcontrol6` triggers, even in cases
+// where an instruction (e.g. a vector memory instruction) can cause
+// both `Before` and `After` triggers to fire. It may be that the hit
+// value for the `After` trigger in such cases needs to be `Hit_after`
+// (2) instead of `Hit_imm_after` (3). If that is the case, the hit
+// matching and other code would need to be changed.
+
 private function match_memory_triggers(
   priv    : Privilege,
   payload : MemoryTriggerPayload,
@@ -443,7 +453,7 @@ private function match_memory_triggers(
   // The hit matching is based on the current implementation choice of
   // only supporting `Hit_before` and `Hit_imm_after` (i.e. only
   // precise triggers).  `Hit_after` support will likely require
-  // substantial changes.
+  // substantial changes.  See above note.
   assert(hit == Hit_before | hit == Hit_imm_after);
 
   var chain_state : loop_chain_state =
