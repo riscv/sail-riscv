@@ -1147,6 +1147,31 @@
               "bits48": @CONFIG_XLEN_IS_64@,
               "bits64": @CONFIG_XLEN_IS_64@
             },
+            // Whether the corresponding bits in `tdata1` are writable.
+            "allowed_modes": {
+              "m": true,
+              "s": true,
+              "u": true,
+              "vs": true,
+              "vu": true
+            },
+            // Allowed accesses.  This field controls the WARL status
+            // of the `load`, `store` and `execute` bits, and should
+            // have one of the following values:
+            // - `"Allow_Only_R"`: only the `load` bit can be written,
+            //   the others are read-only zero
+            // - `"Allow_Only_W"`, `"Allow_Only_X"`: similar to
+            //   `"Allow_Only_R"`, but for the `store` and `execute`
+            //   bits respectively
+            // - `"Allow_Only_RW"`: only the `load` and `store` bits
+            //   can be written, while `execute` is read-only zero
+            // - `"Allow_Only_RX"`, `"Allow_Only_WX"`: analogous to `"Allow_Only_RW"`
+            // - `"Allow_Any_One"`: only one of the bits may be set at a time
+            // - `"Allow_Any_Two"`: only two of the bits may be set at a time
+            // - `"Allow_All"`: any of the bits can be set
+            "allowed_accesses": "Allow_All",
+            // Whether the `chain` bit can be set. If false, the bit is read-only zero.
+            "allow_chain": true,
             // Configuration for `textra`: if `textra` is not used,
             // this can be set to `{"None": null}`.
             "textra_cfg": {
@@ -1178,6 +1203,14 @@
             // Whether a `tdata1` write to an `icount` trigger with `count`=1 also makes it
             // pending when that write's instruction matches the trigger.
             "self_write_sets_pending": true,
+            // Whether the corresponding bits in `tdata1` are writable.
+            "allowed_modes": {
+              "m": true,
+              "s": true,
+              "u": true,
+              "vs": true,
+              "vu": true
+            },
             // Configuration for `textra`: if `textra` is not used,
             // this can be set to `{"None": null}`.
             "textra_cfg": {
@@ -1213,6 +1246,14 @@
               "len": "xlen",
               "value": "@CONFIG_SDTRIG_SUPPORTED_ITRIGGERS_VALUE@"
             },
+            // Whether the corresponding bits in `tdata1` are writable.
+            "allowed_modes": {
+              "m": true,
+              "s": true,
+              "u": true,
+              "vs": true,
+              "vu": true
+            },
             // Configuration for `textra`: if `textra` is not used,
             // this can be set to `{"None": null}`.
             "textra_cfg": {
@@ -1247,6 +1288,14 @@
             "supported_exceptions": {
               "len": "xlen",
               "value": "@CONFIG_SDTRIG_SUPPORTED_ETRIGGERS_VALUE@"
+            },
+            // Whether the corresponding bits in `tdata1` are writable.
+            "allowed_modes": {
+              "m": true,
+              "s": true,
+              "u": true,
+              "vs": true,
+              "vu": true
             },
             // Configuration for `textra`: if `textra` is not used,
             // this can be set to `{"None": null}`.
