@@ -20,9 +20,9 @@ function is_supported_textra(opt_cfg : option(textra_config), textra : TExtra) -
   match opt_cfg {
     // For now, triggers that do not use `textra` need `tdata3` to be zeroed.
     None()    => TExtra_to_bits(textra) == zeros(),
-    Some(cfg) => (cfg.mhselect.mcontext_match | cfg.mhselect.vmid_match | textra.mhselect == zeros()) &
-                 (cfg.sselect.scontext_match | cfg.sselect.asid_match | textra.sselect == zeros()) &
-                 (cfg.sselect.scontext_match | textra.sbytemask == zeros()),
+    Some(cfg) => ((textra.mhselect != zeros()) ==> (cfg.mhselect.mcontext_match | cfg.mhselect.vmid_match)) &
+                 ((textra.sselect != zeros()) ==> (cfg.sselect.scontext_match | cfg.sselect.asid_match)) &
+                 ((textra.sbytemask != zeros()) ==> cfg.sselect.scontext_match),
   }
 
 // TODO: support enabling tdata1.dmode when Debug Mode is supported with Sdext.
