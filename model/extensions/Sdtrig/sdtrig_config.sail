@@ -71,15 +71,15 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
         T_icount(struct {
           cfg,
           dmode = false,
-          vs = if currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
-          vu = if currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
+          vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
+          vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
           hit = bool_bit(v[hit]),
           count,
           new_count = Some(count),
-          m = bool_bit(v[m]),
+          m = if cfg.allowed_modes.m then bool_bit(v[m]) else false,
           pending = bool_bit(v[pending]),
-          s = if currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
-          u = if currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
+          s = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
+          u = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
           action = trig_action(act),
           active = false,
           tdata2,
@@ -114,12 +114,13 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
           cfg,
           dmode = false,
           hit = bool_bit(v[hit]),
-          vs = if currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
-          vu = if currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
-          nmi = bool_bit(v[nmi]),
-          m = bool_bit(v[m]),
-          s = if currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
-          u = if currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
+          vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
+          vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
+          // Update this once non-maskable interrupts are supported.
+          nmi = false,
+          m = if cfg.allowed_modes.m then bool_bit(v[m]) else false,
+          s = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
+          u = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
           action = trig_action(act),
           tdata2 = tdata2,
           textra,
@@ -156,11 +157,11 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
           cfg,
           dmode = false,
           hit = bool_bit(v[hit]),
-          vs = if currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
-          vu = if currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
-          m = bool_bit(v[m]),
-          s = if currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
-          u = if currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
+          vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
+          vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
+          m  = if cfg.allowed_modes.m then bool_bit(v[m]) else false,
+          s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
+          u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
           action = trig_action(act),
           tdata2 = tdata2,
           textra,
@@ -192,21 +193,28 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
       let v = Mk_MControl6_bits(tdata1.bits);
       let act = v[action];
       let select = compare_select_bits(v[select]);
+      let t_match = v[t_match];
 
       let is_size_supported      = is_supported_match_size(cfg.supported_address_access_sizes, cfg.supported_data_access_sizes, v[size], select);
       let is_action_supported    = is_supported_action(zero_extend(act));
       // For now, support all legal matches
-      let is_match_supported     = is_legal_match_val(v[t_match]);
+      let is_match_supported     = is_legal_match_val(t_match);
       let is_compare_value_valid =
         is_match_supported &
-        ((trig_match_val(v[t_match]) != TM_NAPOT & trig_match_val(v[t_match]) != TM_NOT_NAPOT)
+        ((trig_match_val(t_match) != TM_NAPOT & trig_match_val(t_match) != TM_NOT_NAPOT)
          | is_valid_napot_compare_value(tdata2, maskmax));
       let is_textra_supported    = is_supported_textra(cfg.textra_cfg, textra);
 
-      let allow_chain = if bool_bit(v[chain]) then allow_chain_at(idx) else false;
+      let chain = if cfg.allow_chain & bool_bit(v[chain]) then allow_chain_at(idx) else false;
+
+      let load    = bool_bit(v[load]);
+      let store   = bool_bit(v[store]);
+      let execute = bool_bit(v[execute]);
+      let accesses_are_supported = are_supported_accesses(cfg.allowed_accesses, load, store, execute);
 
       let is_valid_config = is_size_supported & is_action_supported &
-                            is_match_supported & is_compare_value_valid & is_textra_supported;
+                            is_match_supported & is_compare_value_valid & is_textra_supported &
+                            accesses_are_supported;
 
       if is_valid_config then {
         T_mcontrol6(struct {
@@ -216,21 +224,21 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
           uncertain = false,
           // A new trigger hasn't yet fired.
           hit = Hit_false,
-          vs = if currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
-          vu = if currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
+          vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
+          vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
           select,
           size = trig_match_size(v[size]),
           action = trig_action(zero_extend(act)),
-          chain = allow_chain,
+          chain,
           t_match = trig_match_val(v[t_match]),
-          m = bool_bit(v[m]),
+          m = if cfg.allowed_modes.m then bool_bit(v[m]) else false,
           // Always match perfectly.
           uncertainen = false,
-          s = if currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
-          u = if currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
-          execute = bool_bit(v[execute]),
-          store = bool_bit(v[store]),
-          load = bool_bit(v[load]),
+          s = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
+          u = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
+          execute,
+          store,
+          load,
           tdata2,
           textra,
           match_info = None(),
@@ -242,11 +250,13 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
           if not(is_size_supported)
           then print_log("Cannot create trigger type " ^ trig_type_name(tt) ^ " with unsupported match size " ^ bits_str(v[size]) ^ ".");
           if not(is_match_supported)
-          then print_log("Cannot create trigger type " ^ trig_type_name(tt) ^ " with unsupported match " ^ bits_str(v[t_match]) ^ ".");
+          then print_log("Cannot create trigger type " ^ trig_type_name(tt) ^ " with unsupported match " ^ bits_str(t_match) ^ ".");
           if is_match_supported & not(is_size_supported)
           then print_log("Cannot create trigger type " ^ trig_type_name(tt) ^ " with invalid NAPOT compare value " ^ bits_str(tdata2) ^ ".");
           if not(is_textra_supported)
           then print_log("Cannot create trigger type " ^ trig_type_name(tt) ^ " due to unsupported textra.");
+          if not(accesses_are_supported)
+          then print_log("Cannot create trigger type " ^ trig_type_name(tt) ^ " due to an unsupported access combination.");
         };
         make_disabled_trigger(tdata1, tdata2, textra)
       }
@@ -280,34 +290,128 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
       newt
     },
     T_icount(s) => {
+      let cfg = s.cfg;
       let data = Mk_ICount_bits(tdata1);
       let hit = data[hit];
       let pending = data[pending];
-      let count = if s.cfg.count_is_hardwired_one then zero_extend(0x1) else data[count];
+      let count = if cfg.count_is_hardwired_one then zero_extend(0x1) else data[count];
+
+      let s = {s with
+        vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(data[vs]) else false,
+        vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(data[vu]) else false,
+        m  = if cfg.allowed_modes.m then bool_bit(data[m]) else false,
+        s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(data[s]) else false,
+        u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(data[u]) else false,
+      };
+
       if get_config_print_trigger()
       then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": hit <- " ^ bits_str(hit) ^ ", count <- " ^ bits_str(count));
       T_icount({s with hit = bool_bit(hit), pending = bool_bit(pending), new_count = Some(count)})
     },
     T_itrigger(s) => {
+      let cfg = s.cfg;
       let data = Mk_IETrigger_bits(tdata1);
       let hit = data[hit];
+
+      let s = {s with
+        vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(data[vs]) else false,
+        vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(data[vu]) else false,
+        m  = if cfg.allowed_modes.m then bool_bit(data[m]) else false,
+        s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(data[s]) else false,
+        u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(data[u]) else false,
+      };
+
       if get_config_print_trigger()
       then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": hit <- " ^ bits_str(hit));
       T_itrigger({s with hit = bool_bit(hit)})
     },
     T_etrigger(s) => {
+      let cfg = s.cfg;
       let data = Mk_IETrigger_bits(tdata1);
       let hit = data[hit];
+
+      let s = {s with
+        vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(data[vs]) else false,
+        vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(data[vu]) else false,
+        m  = if cfg.allowed_modes.m then bool_bit(data[m]) else false,
+        s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(data[s]) else false,
+        u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(data[u]) else false,
+      };
+
       if get_config_print_trigger()
       then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": hit <- " ^ bits_str(hit));
       T_etrigger({s with hit = bool_bit(hit)})
     },
     T_mcontrol6(s) => {
+      let cfg = s.cfg;
+
+      let maskmax = cfg.maskmax6;
+      // This is validated in `validate_config`.
+      assert(0 < maskmax & maskmax < xlen);
+
       let data = Mk_MControl6_bits(tdata1);
+      let act = data[action];
+      let select = compare_select_bits(data[select]);
       let hit = hit_bits(data[hit1] @ data[hit0]);
-      if get_config_print_trigger()
-      then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": hit <- " ^ hit_name(hit));
-      T_mcontrol6({s with hit = hit})
+      let t_match = data[t_match];
+
+      let is_size_supported      = is_supported_match_size(cfg.supported_address_access_sizes, cfg.supported_data_access_sizes, data[size], select);
+      let is_action_supported    = is_supported_action(zero_extend(act));
+      let is_match_supported     = is_legal_match_val(t_match);
+      let is_compare_value_valid =
+        is_match_supported &
+        ((trig_match_val(t_match) != TM_NAPOT & trig_match_val(t_match) != TM_NOT_NAPOT)
+         | is_valid_napot_compare_value(s.tdata2, maskmax));
+
+      let load    = bool_bit(data[load]);
+      let store   = bool_bit(data[store]);
+      let execute = bool_bit(data[execute]);
+      let accesses_are_supported = are_supported_accesses(cfg.allowed_accesses, load, store, execute);
+
+      let is_valid_config = is_size_supported & is_action_supported &
+                            is_match_supported & is_compare_value_valid &
+                            accesses_are_supported;
+
+      // Make changes only if the whole write is valid.
+      let s = if is_valid_config then {
+                if get_config_print_trigger()
+                then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": reconfigured with hit <- " ^ hit_name(hit));
+                {s with
+                  hit,
+                  select,
+                  size    = trig_match_size(data[size]),
+                  action  = trig_action(zero_extend(act)),
+                  t_match = trig_match_val(t_match),
+                  vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(data[vs]) else false,
+                  vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(data[vu]) else false,
+                  m  = if cfg.allowed_modes.m then bool_bit(data[m]) else false,
+                  s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(data[s]) else false,
+                  u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(data[u]) else false,
+                  load,
+                  store,
+                  execute,
+                  // For now, do not allow changing the chain bit once
+                  // a trigger has been configured since this might
+                  // invalidate the validity of an existing chain.
+                }
+              } else {
+                if get_config_print_trigger() then {
+                  let tt = TT_mcontrol6;
+                  if not(is_action_supported)
+                  then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " with unsupported action " ^ bits_str(act) ^ ".");
+                  if not(is_size_supported)
+                  then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " with unsupported match size " ^ bits_str(data[size]) ^ ".");
+                  if not(is_match_supported)
+                  then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " with unsupported match " ^ bits_str(t_match) ^ ".");
+                  if is_match_supported & not(is_size_supported)
+                  then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " with invalid NAPOT compare value " ^ bits_str(s.tdata2) ^ ".");
+                  if not(accesses_are_supported)
+                  then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " due to an unsupported access combination.");
+                };
+                s
+              };
+
+      T_mcontrol6(s)
     },
   }
 }
