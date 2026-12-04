@@ -38,6 +38,19 @@ private function is_supported_match_size(
   }
 }
 
+private function are_supported_accesses(allowed : Allowed_Accesses, load : bool, store : bool, execute : bool) -> bool =
+  match allowed {
+    Allow_Only_R    => not(store | execute),
+    Allow_Only_W    => not(load | execute),
+    Allow_Only_X    => not(load | store),
+    Allow_Only_RorW => not(execute),
+    Allow_Only_RorX => not(store),
+    Allow_Only_WorX => not(load),
+    Allow_Any_One   => not((load & store) | (load & execute) | (store & execute)),
+    Allow_Any_Two   => not(load & store & execute),
+    Allow_All       => true,
+  }
+
 private function idx_is_member(idx : config_trigger_index, idxs : list(config_trigger_index)) -> bool =
   match idxs {
     [||]      => false,
