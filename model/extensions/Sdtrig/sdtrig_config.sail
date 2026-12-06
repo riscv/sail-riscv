@@ -403,7 +403,7 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
                   then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " with unsupported match size " ^ bits_str(data[size]) ^ ".");
                   if not(is_match_supported)
                   then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " with unsupported match " ^ bits_str(t_match) ^ ".");
-                  if is_match_supported & not(is_size_supported)
+                  if is_match_supported & not(is_compare_value_valid)
                   then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " with invalid NAPOT compare value " ^ bits_str(s.tdata2) ^ ".");
                   if not(accesses_are_supported)
                   then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " due to an unsupported access combination.");
