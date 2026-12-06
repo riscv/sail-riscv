@@ -278,13 +278,28 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
 // Handle a minimal set of writes to tdata1 registers.
 function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbits) -> Trigger = {
   let tdata1_bitfield = Mk_TData1(tdata1);
+  let trig_type = tdata1_bitfield[trig_type];
 
-  let disable = tdata1 == zeros() | tdata1_bitfield[trig_type] == trig_type_bits(TT_disabled);
+  let disable = tdata1 == zeros() | trig_type == trig_type_bits(TT_disabled);
   if disable then {
     let newt = make_disabled_trigger(tdata1_bitfield, tdata2_of_trigger(t), textra_of_trigger(t));
     if get_config_print_trigger()
     then print_log(trigger_name(newt) ^ " trigger #" ^ dec_str(idx) ^ " (was " ^ trigger_name(t) ^ ").");
     return newt
+  };
+
+  // Ignore the write if it tries to change the trigger type without
+  // first disabling it.
+  if not(is_legal_trigger_type(trig_type)) then {
+    if get_config_print_trigger()
+    then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": unsupported trigger type " ^ bits_str(trig_type) ^ ".");
+    return t
+  };
+  let trig_type = trig_type_bits(trig_type);
+  if trig_type != trigger_type_of_trigger(t) then {
+    if get_config_print_trigger()
+    then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": cannot directly change type to " ^ trig_type_name(trig_type) ^ ".");
+    return t
   };
 
   match t {

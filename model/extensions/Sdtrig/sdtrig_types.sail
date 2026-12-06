@@ -369,6 +369,15 @@ function trigger_name(t : Trigger) -> string =
     T_mcontrol6(s) => "mcontrol6 (chain=" ^ bits_str(bool_bit(s.chain)) ^ ")",
   }
 
+function trigger_type_of_trigger(t : Trigger) -> Trig_Type =
+  match t {
+    T_disabled(_)  => TT_disabled,
+    T_icount(_)    => TT_icount,
+    T_itrigger(_)  => TT_itrigger,
+    T_etrigger(_)  => TT_etrigger,
+    T_mcontrol6(_) => TT_mcontrol6,
+  }
+
 let trig_reset_val : Trigger =
   T_disabled(struct { dmode = false, data = zeros(), tdata2 = zeros(), textra = make_trigger_textra(disabled_textra_config, zeros()) })
 
