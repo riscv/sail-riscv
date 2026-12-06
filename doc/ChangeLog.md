@@ -4,7 +4,8 @@
 
 The main highlights of this release are added support for several
 extensions, many bug fixes, improved performance and a more flexible
-configuration scheme for Sdtrig.
+configuration scheme for Sdtrig. This release now supports all the
+extensions in the RVA23 profiles.
 
 - The following extensions have been added:
   - Shlcofideleg
@@ -103,6 +104,7 @@ configuration scheme for Sdtrig.
 
 - Other notes:
   - Performance benchmarking has been added to CI
+  - The C++ codebase now uses C++20.
 
 # Release notes for version 0.16
 
