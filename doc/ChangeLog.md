@@ -103,7 +103,7 @@ extensions in the RVA23 profiles.
   - https://github.com/riscv/sail-riscv/pull/2172 : SSAMOSWAP should be transformed like an AMO for `mtinst`/`htinst`
 
 - Other notes:
-  - Performance benchmarking has been added to CI
+  - Performance benchmarking has been added to CI.
   - The C++ codebase now uses C++20.
 
 # Release notes for version 0.16
