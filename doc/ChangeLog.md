@@ -1,5 +1,12 @@
 # Release notes for the next version
 
+# Release notes for version 0.17
+
+The main highlights of this release are added support for several
+extensions, many bug fixes, improved performance and a more flexible
+configuration scheme for Sdtrig. This release now supports all the
+extensions in the RVA23 profiles.
+
 - The following extensions have been added:
   - Shlcofideleg
   - Smcsrind
@@ -61,6 +68,7 @@
     builds are not affected.
 
 - Important issues addressed and bugs fixed:
+  - https://github.com/riscv/sail-riscv/issues/1522 : updates to `misa` were not handled correctly
   - https://github.com/riscv/sail-riscv/issues/2033 : execute address triggers ignored the instruction size
   - https://github.com/riscv/sail-riscv/issues/2065 : `xstatus.MXR` should only be applied to explicit memory accesses
   - https://github.com/riscv/sail-riscv/issues/2075 : `xret` cleared `mstatus.MPRV` for version 1.11 of the privileged ISA
@@ -79,18 +87,24 @@
   - https://github.com/riscv/sail-riscv/pull/2111 : GVA was set from the current privilege mode for trigger breakpoints, instead of whether `tval` holds a guest virtual address
   - https://github.com/riscv/sail-riscv/pull/2115 : fix `vfwmaccbf16.vf` EMUL check and setting of invalid flag when no element is active
   - https://github.com/riscv/sail-riscv/issues/2122 : `xtval` should always get a 32-bit "instruction" when Zca is disabled
-  - https://github.com/riscv/sail-riscv/pull/2124 : Accessing a shadow-stack page with a reserved Svnapot encoding raised an access fault instead of a page fault.
+  - https://github.com/riscv/sail-riscv/pull/2124 : accessing a shadow-stack page with a reserved Svnapot encoding raised an access fault instead of a page fault.
   - https://github.com/riscv/sail-riscv/pull/2133 : fix handling of illegal LMUL for `vrgatherei16.vv`
   - https://github.com/riscv/sail-riscv/pull/2135 : fix source/dest register group overlap checks for `viota.m`
   - https://github.com/riscv/sail-riscv/pull/2148 : pointer masking was not applied to each part of a split access
   - https://github.com/riscv/sail-riscv/issues/2149 : CBO guest-page faults incorrectly stored the cache line address instead of the faulting address in `mtval2`/`htval`
   - https://github.com/riscv/sail-riscv/pull/2152 : fix handling of illegal overlapping groups if the EEWs differ for `vfwmacc.vf`, `vfwnmacc.vf`, `vfwmsac.vf`, `vfwnmsac.vf`.
   - https://github.com/riscv/sail-riscv/pull/2153 : fix handling of illegal overlapping groups for compare instructions including `vmadc`/`vmsbc`
-  - https://github.com/riscv/sail-riscv/issues/2155 : Only transform trapping instruction for explicit memory accesses
+  - https://github.com/riscv/sail-riscv/issues/2155 : only transform trapping instruction for explicit memory accesses
   - https://github.com/riscv/sail-riscv/issues/2156 : hideleg.LCOFI stayed writable while mideleg.LCOFI was 0
   - https://github.com/riscv/sail-riscv/issues/2157 : `platform.wfi_is_nop` was ignored in VS-mode and VU-mode
-  - https://github.com/riscv/sail-riscv/pull/2163 : A trapping SSPOPCHK instruction should not fire a load-data `mcontrol6` trigger
+  - https://github.com/riscv/sail-riscv/pull/2163 : a trapping SSPOPCHK instruction should not fire a load-data `mcontrol6` trigger
+  - https://github.com/riscv/sail-riscv/pull/2167 : the `hit` fields for `mcontrol6` triggers were incorrectly updated for vector loads
+  - https://github.com/riscv/sail-riscv/pull/2169 : trigger firing did not observe specified priorities
   - https://github.com/riscv/sail-riscv/pull/2172 : SSAMOSWAP should be transformed like an AMO for `mtinst`/`htinst`
+
+- Other notes:
+  - Performance benchmarking has been added to CI.
+  - The C++ codebase now uses C++20.
 
 # Release notes for version 0.16
 
