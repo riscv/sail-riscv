@@ -41,7 +41,7 @@ struct supported_data_access_sizes = {
   bits64  : bool,
 }
 
-struct allowed_modes = {
+struct trigger_privilege_modes = {
   m  : bool,
   s  : bool,
   u  : bool,
@@ -60,7 +60,7 @@ struct mcontrol6_config = {
   address_select_matches_all_addresses : bool,
   supported_address_access_sizes       : supported_address_access_sizes,
   supported_data_access_sizes          : supported_data_access_sizes,
-  allowed_modes                        : allowed_modes,
+  allowed_modes                        : trigger_privilege_modes,
   allowed_accesses                     : Allowed_Accesses,
   allow_chain                          : bool,
   textra_cfg                           : option(textra_config),
@@ -70,21 +70,21 @@ struct mcontrol6_config = {
 struct icount_config = {
   count_is_hardwired_one  : bool,
   self_write_sets_pending : bool,
-  allowed_modes           : allowed_modes,
+  allowed_modes           : trigger_privilege_modes,
   textra_cfg              : option(textra_config),
   tselects                : list(config_trigger_index),
 }
 
 struct itrigger_config = {
   supported_interrupts    : xlenbits,
-  allowed_modes           : allowed_modes,
+  allowed_modes           : trigger_privilege_modes,
   textra_cfg              : option(textra_config),
   tselects                : list(config_trigger_index),
 }
 
 struct etrigger_config = {
   supported_exceptions    : xlenbits,
-  allowed_modes           : allowed_modes,
+  allowed_modes           : trigger_privilege_modes,
   textra_cfg              : option(textra_config),
   tselects                : list(config_trigger_index),
 }

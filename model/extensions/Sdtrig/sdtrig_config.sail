@@ -25,6 +25,19 @@ function is_supported_textra(opt_cfg : option(textra_config), textra : TExtra) -
                  ((textra.sbytemask != zeros()) ==> cfg.sselect.scontext_match),
   }
 
+function legalize_trigger_privilege_modes(
+  allowed_modes : trigger_privilege_modes,
+  modes         : trigger_privilege_modes,
+) -> trigger_privilege_modes = {
+  {modes with
+    vs = if allowed_modes.vs & currentlyEnabled(Ext_H) then modes.vs else false,
+    vu = if allowed_modes.vu & currentlyEnabled(Ext_H) then modes.vu else false,
+    m  = if allowed_modes.m then modes.m else false,
+    s  = if allowed_modes.s  & currentlyEnabled(Ext_S) then modes.s else false,
+    u  = if allowed_modes.u  & currentlyEnabled(Ext_U) then modes.u else false,
+  }
+}
+
 // TODO: support enabling tdata1.dmode when Debug Mode is supported with Sdext.
 function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, textra : TExtra) -> Trigger = {
   let tt = tdata1[trig_type];
@@ -68,18 +81,16 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
       let is_valid_config     = is_action_supported & is_textra_supported;
 
       if is_valid_config then {
+        let modes = trigger_privilege_modes_of_bits(v[vs], v[vu], v[m], v[s], v[u]);
+
         T_icount(struct {
           cfg,
           dmode = false,
-          vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
-          vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
           hit = bool_bit(v[hit]),
           count,
           new_count = Some(count),
-          m = if cfg.allowed_modes.m then bool_bit(v[m]) else false,
           pending = bool_bit(v[pending]),
-          s = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
-          u = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
+          modes = legalize_trigger_privilege_modes(cfg.allowed_modes, modes),
           action = trig_action(act),
           active = false,
           tdata2,
@@ -110,17 +121,15 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
       let is_valid_config         = is_action_supported & is_interrupts_supported & is_textra_supported;
 
       if is_valid_config then {
+        let modes = trigger_privilege_modes_of_bits(v[vs], v[vu], v[m], v[s], v[u]);
+
         T_itrigger(struct {
           cfg,
           dmode = false,
           hit = bool_bit(v[hit]),
-          vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
-          vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
           // Update this once non-maskable interrupts are supported.
           nmi = false,
-          m = if cfg.allowed_modes.m then bool_bit(v[m]) else false,
-          s = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
-          u = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
+          modes = legalize_trigger_privilege_modes(cfg.allowed_modes, modes),
           action = trig_action(act),
           tdata2 = tdata2,
           textra,
@@ -153,15 +162,13 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
       let is_valid_config         = is_action_supported & is_exceptions_supported & is_textra_supported;
 
       if is_valid_config then {
+        let modes = trigger_privilege_modes_of_bits(v[vs], v[vu], v[m], v[s], v[u]);
+
         T_etrigger(struct {
           cfg,
           dmode = false,
           hit = bool_bit(v[hit]),
-          vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
-          vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
-          m  = if cfg.allowed_modes.m then bool_bit(v[m]) else false,
-          s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
-          u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
+          modes = legalize_trigger_privilege_modes(cfg.allowed_modes, modes),
           action = trig_action(act),
           tdata2 = tdata2,
           textra,
@@ -217,6 +224,8 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
                             accesses_are_supported;
 
       if is_valid_config then {
+        let modes = trigger_privilege_modes_of_bits(v[vs], v[vu], v[m], v[s], v[u]);
+
         T_mcontrol6(struct {
           cfg,
           dmode = false,
@@ -224,18 +233,14 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
           uncertain = false,
           // A new trigger hasn't yet fired.
           hit = Hit_false,
-          vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(v[vs]) else false,
-          vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(v[vu]) else false,
           select,
           size = trig_match_size(v[size]),
           action = trig_action(zero_extend(act)),
           chain,
           t_match = trig_match_val(v[t_match]),
-          m = if cfg.allowed_modes.m then bool_bit(v[m]) else false,
           // Always match perfectly.
           uncertainen = false,
-          s = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(v[s]) else false,
-          u = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(v[u]) else false,
+          modes = legalize_trigger_privilege_modes(cfg.allowed_modes, modes),
           execute,
           store,
           load,
@@ -296,12 +301,9 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
       let pending = data[pending];
       let count = if cfg.count_is_hardwired_one then zero_extend(0x1) else data[count];
 
+      let modes = trigger_privilege_modes_of_bits(data[vs], data[vu], data[m], data[s], data[u]);
       let s = {s with
-        vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(data[vs]) else false,
-        vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(data[vu]) else false,
-        m  = if cfg.allowed_modes.m then bool_bit(data[m]) else false,
-        s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(data[s]) else false,
-        u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(data[u]) else false,
+        modes = legalize_trigger_privilege_modes(cfg.allowed_modes, modes),
       };
 
       if get_config_print_trigger()
@@ -313,12 +315,9 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
       let data = Mk_IETrigger_bits(tdata1);
       let hit = data[hit];
 
+      let modes = trigger_privilege_modes_of_bits(data[vs], data[vu], data[m], data[s], data[u]);
       let s = {s with
-        vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(data[vs]) else false,
-        vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(data[vu]) else false,
-        m  = if cfg.allowed_modes.m then bool_bit(data[m]) else false,
-        s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(data[s]) else false,
-        u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(data[u]) else false,
+        modes = legalize_trigger_privilege_modes(cfg.allowed_modes, modes),
       };
 
       if get_config_print_trigger()
@@ -330,12 +329,9 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
       let data = Mk_IETrigger_bits(tdata1);
       let hit = data[hit];
 
+      let modes = trigger_privilege_modes_of_bits(data[vs], data[vu], data[m], data[s], data[u]);
       let s = {s with
-        vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(data[vs]) else false,
-        vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(data[vu]) else false,
-        m  = if cfg.allowed_modes.m then bool_bit(data[m]) else false,
-        s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(data[s]) else false,
-        u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(data[u]) else false,
+        modes = legalize_trigger_privilege_modes(cfg.allowed_modes, modes),
       };
 
       if get_config_print_trigger()
@@ -376,17 +372,15 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
       let s = if is_valid_config then {
                 if get_config_print_trigger()
                 then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": reconfigured with hit <- " ^ hit_name(hit));
+
+                let modes = trigger_privilege_modes_of_bits(data[vs], data[vu], data[m], data[s], data[u]);
                 {s with
                   hit,
                   select,
                   size    = trig_match_size(data[size]),
                   action  = trig_action(zero_extend(act)),
                   t_match = trig_match_val(t_match),
-                  vs = if cfg.allowed_modes.vs & currentlyEnabled(Ext_H) then bool_bit(data[vs]) else false,
-                  vu = if cfg.allowed_modes.vu & currentlyEnabled(Ext_H) then bool_bit(data[vu]) else false,
-                  m  = if cfg.allowed_modes.m then bool_bit(data[m]) else false,
-                  s  = if cfg.allowed_modes.s & currentlyEnabled(Ext_S) then bool_bit(data[s]) else false,
-                  u  = if cfg.allowed_modes.u & currentlyEnabled(Ext_U) then bool_bit(data[u]) else false,
+                  modes = legalize_trigger_privilege_modes(cfg.allowed_modes, modes),
                   load,
                   store,
                   execute,
@@ -408,6 +402,7 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
                   if not(accesses_are_supported)
                   then print_log("Cannot reconfigure trigger type " ^ trig_type_name(tt) ^ " due to an unsupported access combination.");
                 };
+
                 s
               };
 

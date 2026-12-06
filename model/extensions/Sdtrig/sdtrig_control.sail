@@ -66,11 +66,11 @@ function textra_match(t : TExtra, priv : Privilege) -> bool = mhselect_match(t) 
 
 function icount_match(t : ICount, priv : Privilege, reentrance : bool) -> bool = {
   not(t.action == TA_Breakpoint & reentrance) & textra_match(t.textra, priv) & (match priv {
-    Machine           => t.m,
-    Supervisor        => t.s,
-    User              => t.u,
-    VirtualSupervisor => t.vs,
-    VirtualUser       => t.vu,
+    Machine           => t.modes.m,
+    Supervisor        => t.modes.s,
+    User              => t.modes.u,
+    VirtualSupervisor => t.modes.vs,
+    VirtualUser       => t.modes.vu,
   })
 }
 
@@ -119,11 +119,11 @@ function match_icount_triggers(priv : Privilege, reentrance : bool) -> unit = {
 
 function itrigger_match(t : ITrigger, intr : InterruptType, from_priv : Privilege, to_priv : Privilege) -> bool = {
   let priv_match : bool = not(prevent_reentrance(t.action, to_priv)) & textra_match(t.textra, from_priv) & (match from_priv {
-    Machine           => t.m,
-    Supervisor        => t.s,
-    User              => t.u,
-    VirtualSupervisor => t.vs,
-    VirtualUser       => t.vu,
+    Machine           => t.modes.m,
+    Supervisor        => t.modes.s,
+    User              => t.modes.u,
+    VirtualSupervisor => t.modes.vs,
+    VirtualUser       => t.modes.vu,
   });
 
   priv_match & ((t.tdata2 & make_itrigger_flag(intr)) != zeros())
@@ -151,11 +151,11 @@ function match_itrigger_triggers(intr : InterruptType, from_priv : Privilege, to
 
 private function etrigger_match(t : ETrigger, e : ExceptionType, from_priv : Privilege, to_priv : Privilege) -> bool = {
   let priv_match : bool = not(prevent_reentrance(t.action, to_priv)) & textra_match(t.textra, from_priv) & (match from_priv {
-    Machine           => t.m,
-    Supervisor        => t.s,
-    User              => t.u,
-    VirtualSupervisor => t.vs,
-    VirtualUser       => t.vu,
+    Machine           => t.modes.m,
+    Supervisor        => t.modes.s,
+    User              => t.modes.u,
+    VirtualSupervisor => t.modes.vs,
+    VirtualUser       => t.modes.vu,
   });
 
   priv_match & ((t.tdata2 & make_etrigger_flag(e)) != zeros())
@@ -298,11 +298,11 @@ private function compare_value forall 'width, is_mem_width_wide('width) . (
 
 private function is_mcontrol6_enabled(t : MControl6, priv : Privilege) -> bool =
   not(prevent_reentrance(t.action, priv)) & textra_match(t.textra, priv) & (match priv {
-    Machine           => t.m,
-    Supervisor        => t.s,
-    User              => t.u,
-    VirtualSupervisor => t.vs,
-    VirtualUser       => t.vu,
+    Machine           => t.modes.m,
+    Supervisor        => t.modes.s,
+    User              => t.modes.u,
+    VirtualSupervisor => t.modes.vs,
+    VirtualUser       => t.modes.vu,
   })
 
 // Returns the value to be used for `tval` if there is a match, and
@@ -670,8 +670,10 @@ private function fire_trigger_after(idx : trigger_index) -> bool = {
   let (t, action, fired) : (Trigger, Trig_Action, bool) = match triggers[idx] {
     T_icount(t) => {
       let t = if t.cfg.count_is_hardwired_one
-              then {t with m = false, s = false, u = false, vs = false, vu = false}
-              else t;
+              then {
+                let modes : trigger_privilege_modes = struct {m = false, s = false, u = false, vs = false, vu = false};
+                {t with modes}
+              } else t;
       (T_icount({t with pending = false, hit = true}), t.action, true)
     },
     T_itrigger(t) => {

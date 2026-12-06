@@ -6,6 +6,21 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // =======================================================================================
 
+private function trigger_privilege_modes_of_bits(
+  vs : bits(1),
+  vu : bits(1),
+  m  : bits(1),
+  s  : bits(1),
+  u  : bits(1),
+) -> trigger_privilege_modes =
+  struct {
+    vs = bool_bit(vs),
+    vu = bool_bit(vu),
+    m  = bool_bit(m),
+    s  = bool_bit(s),
+    u  = bool_bit(u),
+  }
+
 private function is_supported_match_size(
   address_access_sizes : supported_address_access_sizes,
   data_access_sizes    : supported_data_access_sizes,
