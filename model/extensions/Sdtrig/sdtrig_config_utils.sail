@@ -53,6 +53,23 @@ private function is_supported_match_size(
   }
 }
 
+// WARL of mcontrol6 load/store/execute: bits this trigger does not
+// implement are read-only zero. Do not reject the rest of the tdata1
+// write (see config.json.in allowed_accesses). Allow_Any_One / Allow_Any_Two
+// are combination constraints and are checked after this legalization.
+private function legalize_accesses(allowed : Allowed_Accesses, load : bool, store : bool, execute : bool) -> (bool, bool, bool) =
+  match allowed {
+    Allow_Only_R    => (load, false, false),
+    Allow_Only_W    => (false, store, false),
+    Allow_Only_X    => (false, false, execute),
+    Allow_Only_RW   => (load, store, false),
+    Allow_Only_RX   => (load, false, execute),
+    Allow_Only_WX   => (false, store, execute),
+    Allow_Any_One   => (load, store, execute),
+    Allow_Any_Two   => (load, store, execute),
+    Allow_All       => (load, store, execute),
+  }
+
 private function are_supported_accesses(allowed : Allowed_Accesses, load : bool, store : bool, execute : bool) -> bool =
   match allowed {
     Allow_Only_R    => not(store | execute),

@@ -217,6 +217,7 @@ function make_trigger(idx : trigger_index, tdata1 : TData1, tdata2 : xlenbits, t
       let load    = bool_bit(v[load]);
       let store   = bool_bit(v[store]);
       let execute = bool_bit(v[execute]);
+      let (load, store, execute) = legalize_accesses(cfg.allowed_accesses, load, store, execute);
       let accesses_are_supported = are_supported_accesses(cfg.allowed_accesses, load, store, execute);
 
       let is_valid_config = is_size_supported & is_action_supported &
@@ -378,6 +379,7 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
       let load    = bool_bit(data[load]);
       let store   = bool_bit(data[store]);
       let execute = bool_bit(data[execute]);
+      let (load, store, execute) = legalize_accesses(cfg.allowed_accesses, load, store, execute);
       let accesses_are_supported = are_supported_accesses(cfg.allowed_accesses, load, store, execute);
 
       let is_valid_config = is_size_supported & is_action_supported &
