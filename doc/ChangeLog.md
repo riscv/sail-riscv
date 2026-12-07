@@ -1,5 +1,8 @@
 # Release notes for the next version
 
+- Important issues addressed and bugs fixed:
+  - https://github.com/riscv/sail-riscv/issues/2183: fixed `tdata1` writes not updating the trigger type correctly
+
 # Release notes for version 0.17
 
 The main highlights of this release are added support for several
