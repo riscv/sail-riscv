@@ -561,30 +561,12 @@ private function match_memory_triggers(
   matched_info
 }
 
-// This is called to clear load-data matches for an instruction that
-// needs to trap based on loaded data (e.g. SSPOPCHK).  This function
-// is called before the trap, so any matched load-data trigger should
-// still be enabled.
-//
-// If this trigger is part of a chain, this would have been the last
-// trigger to match in the chain, so clearing the trigger's match
-// doesn't create an invalid chain.  TODO: assert this. If this is not
-// correct, then the chain validity assert in `update_triggers()`
-// will fail.
-
-function clear_recent_mcontrol6_load_data_matches(priv : Privilege) -> unit = {
+function clear_mcontrol6_matches() -> unit = {
   if not(currentlyEnabled(Ext_Sdtrig)) then return ();
 
   foreach (i from 0 to num_triggers - 1) {
     match triggers[i] {
-      T_mcontrol6(s) =>
-        match s.match_info {
-          None() => (),
-          Some(struct { mvariant, priv = match_priv, _ }) =>
-            // Since this function is called before the trap, the privilege should match.
-            if mvariant == MControl_Load_Data & priv == match_priv
-            then triggers[i] = T_mcontrol6({s with match_info = None()}),
-        },
+      T_mcontrol6(s) => triggers[i] = T_mcontrol6({s with match_info = None()}),
       _ => (),
     }
   }
@@ -826,6 +808,7 @@ function find_highest_priority_pending_trigger(priv : Privilege) -> option(pendi
               & match_priv == priv
               & chain_priority == max_pending_priority
             then {
+              assert(not(prevent_reentrance(t.action, priv)));
               // Though these triggers matched, they may not actually
               // fire due to chain conditions.
               let fired = fire_trigger_after(i);
@@ -897,8 +880,6 @@ function update_triggers() -> unit = {
                                  triggers[i] = T_mcontrol6({s with match_info = None()})
                                } else chain_state = new_chain_state(s),
         InChainWithMatch    => if s.chain then {
-                                 // This will fail if `clear_recent_mcontrol6_load_data_matches()`
-                                 // breaks chain validity.
                                  assert(is_some(s.match_info))                  // part of same matched chain
                                } else chain_state = new_chain_state(s),
         NotInChain          => if s.chain then {                                // badly terminated chain

@@ -294,6 +294,7 @@ function trap_handler_inner(
   let prev_priv = cur_privilege;
   // Match icount before the trap state update, the match happens in the old mode.
   match_icount_triggers(prev_priv, prevent_reentrance(TA_Breakpoint, prev_priv));
+  clear_mcontrol6_matches();
 
   let tvec : xlenbits = match del_priv {
     Machine => {

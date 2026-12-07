@@ -97,9 +97,6 @@ function clause execute SSPOPCHK(rs1) = {
   match vmem_read_addr(ssp_addr, width, access, access_info, false, false, false) {
     Ok(data) => {
       if X(rs1) != data then {
-        // The read above may have matched a load-data trigger.
-        // We drop the match, since SSPOPCHK traps here and never retires.
-        clear_recent_mcontrol6_load_data_matches(cur_privilege);
         trap(make_shadow_stack_exception())
       } else {
         ssp = ssp + width;
