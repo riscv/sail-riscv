@@ -288,15 +288,17 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
     return newt
   };
 
-  // Ignore the write if it tries to change the trigger type without
-  // first disabling it.
+  // Ignore a type change unless the trigger is already disabled.
+  // Debug spec: write 0 to tdata1 first (type becomes 15 / T_disabled), then
+  // write the new type. That 0-write is handled above; this check must not
+  // also reject 15 -> mcontrol6/icount, or the T_disabled arm is unreachable.
   if not(is_legal_trigger_type(trig_type)) then {
     if get_config_print_trigger()
     then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": unsupported trigger type " ^ bits_str(trig_type) ^ ".");
     return t
   };
   let trig_type = trig_type_bits(trig_type);
-  if trig_type != trigger_type_of_trigger(t) then {
+  if trigger_type_of_trigger(t) != TT_disabled & trig_type != trigger_type_of_trigger(t) then {
     if get_config_print_trigger()
     then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": cannot directly change type to " ^ trig_type_name(trig_type) ^ ".");
     return t
