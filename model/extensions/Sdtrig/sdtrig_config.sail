@@ -288,15 +288,16 @@ function trigger_write_tdata1(idx : trigger_index, t : Trigger, tdata1 : xlenbit
     return newt
   };
 
-  // Ignore the write if it tries to change the trigger type without
-  // first disabling it.
   if not(is_legal_trigger_type(trig_type)) then {
     if get_config_print_trigger()
     then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": unsupported trigger type " ^ bits_str(trig_type) ^ ".");
     return t
   };
+  // Ignore the write if it tries to change the trigger type without
+  // first disabling it.
   let trig_type = trig_type_bits(trig_type);
-  if trig_type != trigger_type_of_trigger(t) then {
+  let cur_type = trigger_type_of_trigger(t);
+  if cur_type != TT_disabled & trig_type != cur_type then {
     if get_config_print_trigger()
     then print_log(trigger_name(t) ^ " trigger #" ^ dec_str(idx) ^ ": cannot directly change type to " ^ trig_type_name(trig_type) ^ ".");
     return t
