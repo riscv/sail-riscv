@@ -2,6 +2,7 @@
 
 - Important issues addressed and bugs fixed:
   - https://github.com/riscv/sail-riscv/issues/2183: fixed `tdata1` writes not updating the trigger type correctly
+  - https://github.com/riscv/sail-riscv/pull/2188: pending `mcontrol6` matches are now cleared on trap
 
 # Release notes for version 0.17
 
