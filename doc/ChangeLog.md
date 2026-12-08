@@ -1,8 +1,14 @@
-# Release notes for the next version
+# Release notes for version 0.17.1
+
+This is a bug-fix release for the bug listed below.
+There are no changes to the configuration file, so the model
+configuration is fully compatible with that of version 0.17.
 
 - Important issues addressed and bugs fixed:
+  - https://github.com/riscv/sail-riscv/pull/2187: legalize `mcontrol6` load/store/execute bits instead of rejecting the entire write
   - https://github.com/riscv/sail-riscv/issues/2183: fixed `tdata1` writes not updating the trigger type correctly
   - https://github.com/riscv/sail-riscv/pull/2188: pending `mcontrol6` matches are now cleared on trap
+  - https://github.com/riscv/sail-riscv/pull/2189: fixed assertions firing on some vector loads/stores with invalid EMUL
 
 # Release notes for version 0.17
 
