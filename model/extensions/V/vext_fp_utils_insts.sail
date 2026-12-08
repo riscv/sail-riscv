@@ -363,6 +363,133 @@ function fp_nmulsub(rm_3b, op1, op2, opsub) = {
   result_val
 }
 
+val fp_or_bf16_add : forall 'm, 'm in {16, 32, 64}. (bits(3), bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_add(rm_3b, op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_add(rm_3b, op1, op2) else fp_add(rm_3b, op1, op2),
+    32 => fp_add(rm_3b, op1, op2),
+    64 => fp_add(rm_3b, op1, op2)
+  }
+}
+
+val fp_or_bf16_sub : forall 'm, 'm in {16, 32, 64}. (bits(3), bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_sub(rm_3b, op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_sub(rm_3b, op1, op2) else fp_sub(rm_3b, op1, op2),
+    32 => fp_sub(rm_3b, op1, op2),
+    64 => fp_sub(rm_3b, op1, op2)
+  }
+}
+
+val fp_or_bf16_mul : forall 'm, 'm in {16, 32, 64}. (bits(3), bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_mul(rm_3b, op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_mul(rm_3b, op1, op2) else fp_mul(rm_3b, op1, op2),
+    32 => fp_mul(rm_3b, op1, op2),
+    64 => fp_mul(rm_3b, op1, op2)
+  }
+}
+
+val fp_or_bf16_min : forall 'm, 'm in {16, 32, 64}. (bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_min(op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_min(op1, op2)
+           else fp_min(op1, op2),
+    32 => fp_min(op1, op2),
+    64 => fp_min(op1, op2)
+  }
+}
+
+val fp_or_bf16_max : forall 'm, 'm in {16, 32, 64}. (bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_max(op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_max(op1, op2) else fp_max(op1, op2),
+    32 => fp_max(op1, op2),
+    64 => fp_max(op1, op2)
+  }
+}
+
+val fp_or_bf16_eq : forall 'm, 'm in {16, 32, 64}. (bits('m), bits('m)) -> bool
+function fp_or_bf16_eq(op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_eq(op1, op2) else fp_eq(op1, op2),
+    32 => fp_eq(op1, op2),
+    64 => fp_eq(op1, op2)
+  }
+}
+
+val fp_or_bf16_lt : forall 'm, 'm in {16, 32, 64}. (bits('m), bits('m)) -> bool
+function fp_or_bf16_lt(op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_lt(op1, op2) else fp_lt(op1, op2),
+    32 => fp_lt(op1, op2),
+    64 => fp_lt(op1, op2)
+  }
+}
+
+val fp_or_bf16_le : forall 'm, 'm in {16, 32, 64}. (bits('m), bits('m)) -> bool
+function fp_or_bf16_le(op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_le(op1, op2) else fp_le(op1, op2),
+    32 => fp_le(op1, op2),
+    64 => fp_le(op1, op2)
+  }
+}
+
+val fp_or_bf16_ge : forall 'm, 'm in {16, 32, 64}. (bits('m), bits('m)) -> bool
+function fp_or_bf16_ge(op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_le(op2, op1) else fp_ge(op1, op2),
+    32 => fp_ge(op1, op2),
+    64 => fp_ge(op1, op2)
+  }
+}
+
+val fp_or_bf16_gt : forall 'm, 'm in {16, 32, 64}. (bits('m), bits('m)) -> bool
+function fp_or_bf16_gt(op1, op2) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_lt(op2, op1) else fp_gt(op1, op2),
+    32 => fp_gt(op1, op2),
+    64 => fp_gt(op1, op2)
+  }
+}
+
+val fp_or_bf16_muladd : forall 'm, 'm in {16, 32, 64}. (bits(3), bits('m), bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_muladd(rm_3b, op1, op2, opadd) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_muladd(rm_3b, op1, op2, opadd) else fp_muladd(rm_3b, op1, op2, opadd),
+    32 => fp_muladd(rm_3b, op1, op2, opadd),
+    64 => fp_muladd(rm_3b, op1, op2, opadd)
+  }
+}
+
+val fp_or_bf16_nmuladd : forall 'm, 'm in {16, 32, 64}. (bits(3), bits('m), bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_nmuladd(rm_3b, op1, op2, opadd) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_nmuladd(rm_3b, op1, op2, opadd) else fp_nmuladd(rm_3b, op1, op2, opadd),
+    32 => fp_nmuladd(rm_3b, op1, op2, opadd),
+    64 => fp_nmuladd(rm_3b, op1, op2, opadd)
+  }
+}
+
+val fp_or_bf16_mulsub : forall 'm, 'm in {16, 32, 64}. (bits(3), bits('m), bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_mulsub(rm_3b, op1, op2, opsub) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_mulsub(rm_3b, op1, op2, opsub) else fp_mulsub(rm_3b, op1, op2, opsub),
+    32 => fp_mulsub(rm_3b, op1, op2, opsub),
+    64 => fp_mulsub(rm_3b, op1, op2, opsub)
+  }
+}
+
+val fp_or_bf16_nmulsub : forall 'm, 'm in {16, 32, 64}. (bits(3), bits('m), bits('m), bits('m)) -> bits('m)
+function fp_or_bf16_nmulsub(rm_3b, op1, op2, opsub) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_nmulsub(rm_3b, op1, op2, opsub) else fp_nmulsub(rm_3b, op1, op2, opsub),
+    32 => fp_nmulsub(rm_3b, op1, op2, opsub),
+    64 => fp_nmulsub(rm_3b, op1, op2, opsub)
+  }
+}
+
 val fp_widen : forall 'm, 'm in {16, 32}. bits('m) -> bits('m * 2)
 function fp_widen(nval) = {
   let rm_3b = fcsr[FRM];
@@ -373,6 +500,51 @@ function fp_widen(nval) = {
   accrue_fflags(fflags);
   wval
 }
+
+
+val fp_widen_or_bf16 : forall 'm, 'm in {16, 32}. bits('m) -> bits('m * 2)
+function fp_widen_or_bf16(op) = {
+  match 'm {
+    16 => if get_vtype_altfmt() then bf16_to_f32_set_flags(op) else fp_widen(op),
+    32 => fp_widen(op)
+  }
+}
+
+val fp_widen_or_bf16_add : forall 'm, 'm in {16, 32}. (bits(3), bits('m), bits('m)) -> bits('m * 2)
+function fp_widen_or_bf16_add(rm_3b, op1, op2) =
+  fp_add(rm_3b, fp_widen_or_bf16(op1), fp_widen_or_bf16(op2))
+
+val fp_widen_or_bf16_sub : forall 'm, 'm in {16, 32}. (bits(3), bits('m), bits('m)) -> bits('m * 2)
+function fp_widen_or_bf16_sub(rm_3b, op1, op2) =
+  fp_sub(rm_3b, fp_widen_or_bf16(op1), fp_widen_or_bf16(op2))
+
+val fp_widen_or_bf16_mul : forall 'm, 'm in {16, 32}. (bits(3), bits('m), bits('m)) -> bits('m * 2)
+function fp_widen_or_bf16_mul(rm_3b, op1, op2) =
+  fp_mul(rm_3b, fp_widen_or_bf16(op1), fp_widen_or_bf16(op2))
+
+val fp_widen_or_bf16_add_wide : forall 'm, 'm in {16, 32}. (bits(3), bits('m * 2), bits('m)) -> bits('m * 2)
+function fp_widen_or_bf16_add_wide(rm_3b, op1, op2) =
+  fp_add(rm_3b, op1, fp_widen_or_bf16(op2))
+
+val fp_widen_or_bf16_sub_wide : forall 'm, 'm in {16, 32}. (bits(3), bits('m * 2), bits('m)) -> bits('m * 2)
+function fp_widen_or_bf16_sub_wide(rm_3b, op1, op2) =
+  fp_sub(rm_3b, op1, fp_widen_or_bf16(op2))
+
+val fp_widen_or_bf16_muladd : forall 'm, 'm in {16, 32}. (bits(3), bits('m), bits('m), bits('m * 2)) -> bits('m * 2)
+function fp_widen_or_bf16_muladd(rm_3b, op1, op2, opadd) =
+  fp_muladd(rm_3b, fp_widen_or_bf16(op1), fp_widen_or_bf16(op2), opadd)
+
+val fp_widen_or_bf16_nmuladd : forall 'm, 'm in {16, 32}. (bits(3), bits('m), bits('m), bits('m * 2)) -> bits('m * 2)
+function fp_widen_or_bf16_nmuladd(rm_3b, op1, op2, opadd) =
+  fp_nmuladd(rm_3b, fp_widen_or_bf16(op1), fp_widen_or_bf16(op2), opadd)
+
+val fp_widen_or_bf16_mulsub : forall 'm, 'm in {16, 32}. (bits(3), bits('m), bits('m), bits('m * 2)) -> bits('m * 2)
+function fp_widen_or_bf16_mulsub(rm_3b, op1, op2, opsub) =
+  fp_mulsub(rm_3b, fp_widen_or_bf16(op1), fp_widen_or_bf16(op2), opsub)
+
+val fp_widen_or_bf16_nmulsub : forall 'm, 'm in {16, 32}. (bits(3), bits('m), bits('m), bits('m * 2)) -> bits('m * 2)
+function fp_widen_or_bf16_nmulsub(rm_3b, op1, op2, opsub) =
+  fp_nmulsub(rm_3b, fp_widen_or_bf16(op1), fp_widen_or_bf16(op2), opsub)
 
 // Floating point functions without softfloat support
 function riscv_f16ToI16(rm : bits_rm, v : bits_H) -> (bits_fflags, bits(16)) = {
@@ -386,6 +558,19 @@ function riscv_f16ToI8(rm : bits_rm, v : bits_H) -> (bits_fflags, bits(8)) = {
   let (flag, sig32) = riscv_f16ToI32(rm, v);
   if signed(sig32) > signed(0b0 @ ones(7)) then (nvFlag(), 0b0 @ ones(7))
   else if signed(sig32) < signed(0b1 @ zeros(7)) then (nvFlag(), 0b1 @ zeros(7))
+  else (flag, sig32[7 .. 0]);
+}
+
+function riscv_bf16ToI8(rm : bits_rm, v : bits_BF16) -> (bits_fflags, bits(8)) = {
+  let (flag, sig32) = riscv_bf16ToI32(rm, v);
+  if signed(sig32) > signed(0b0 @ ones(7)) then (nvFlag(), 0b0 @ ones(7))
+  else if signed(sig32) < signed(0b1 @ zeros(7)) then (nvFlag(), 0b1 @ zeros(7))
+  else (flag, sig32[7 .. 0]);
+}
+
+function riscv_bf16ToUi8(rm : bits_rm, v : bits_BF16) -> (bits_fflags, bits(8)) = {
+  let (flag, sig32) = riscv_bf16ToUi32(rm, v);
+  if unsigned(sig32) > unsigned(ones(8)) then (nvFlag(), ones(8))
   else (flag, sig32[7 .. 0]);
 }
 
@@ -609,4 +794,26 @@ function riscv_f64Recip7(rm : bits_rm, v : bits_D) ->  (bits_fflags, bits_D) = {
     float_class_positive_subnormal => if round_abnormal_true then (nxFlag() | ofFlag(), res_true[63 .. 0]) else (zeros(5), res_true[63 .. 0]),
     _                              => if round_abnormal_false then (nxFlag() | ofFlag(), res_false[63 .. 0]) else (zeros(5), res_false[63 .. 0])
   }
+}
+
+// Zvfbfa BF16 estimates, computed from the FP32 estimate of the (exactly)
+// widened input. The 7-bit vfrsqrt7 result is always exactly representable in
+// BF16.
+function riscv_bf16Rsqrte7(rm : bits_rm, v : bits_BF16) -> (bits_fflags, bits_BF16) = {
+  let (flag_cvt, v32) = bf16_to_f32(v);
+  let (flag, r32) = riscv_f32Rsqrte7(rm, v32);
+  let (_, r16) = riscv_f32ToBF16(rm, r32);
+  (flag_cvt | flag, r16)
+}
+
+// For vfrec7, some FP32 subnormal results cannot be represented exactly in
+// BF16. These are rounded towards zero and no flags (neither underflow nor
+// inexact) are raised. Overflow is already handled by the FP32 estimate
+// according to the rounding mode, and its result is exact after rounding
+// towards zero.
+function riscv_bf16Recip7(rm : bits_rm, v : bits_BF16) -> (bits_fflags, bits_BF16) = {
+  let (flag_cvt, v32) = bf16_to_f32(v);
+  let (flag, r32) = riscv_f32Recip7(rm, v32);
+  let (_, r16) = riscv_f32ToBF16(0b001, r32);
+  (flag_cvt | flag, r16)
 }

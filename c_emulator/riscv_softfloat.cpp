@@ -62,6 +62,39 @@ bv5_bv16 softfloat_f16div(uint64_t rm, uint64_t v1, uint64_t v2) {
   return {softfloat_exceptionFlags, res.v};
 }
 
+bv5_bv16 softfloat_bf16add(uint64_t rm, uint64_t v1, uint64_t v2) {
+  softfloat_init(rm);
+
+  bfloat16_t a, b, res;
+  a.v = v1;
+  b.v = v2;
+  res = bf16_add(a, b);
+
+  return {softfloat_exceptionFlags, res.v};
+}
+
+bv5_bv16 softfloat_bf16sub(uint64_t rm, uint64_t v1, uint64_t v2) {
+  softfloat_init(rm);
+
+  bfloat16_t a, b, res;
+  a.v = v1;
+  b.v = v2;
+  res = bf16_sub(a, b);
+
+  return {softfloat_exceptionFlags, res.v};
+}
+
+bv5_bv16 softfloat_bf16mul(uint64_t rm, uint64_t v1, uint64_t v2) {
+  softfloat_init(rm);
+
+  bfloat16_t a, b, res;
+  a.v = v1;
+  b.v = v2;
+  res = bf16_mul(a, b);
+
+  return {softfloat_exceptionFlags, res.v};
+}
+
 bv5_bv32 softfloat_f32add(uint64_t rm, uint64_t v1, uint64_t v2) {
   softfloat_init(rm);
 
@@ -162,6 +195,18 @@ bv5_bv16 softfloat_f16muladd(uint64_t rm, uint64_t v1, uint64_t v2, uint64_t v3)
   return {softfloat_exceptionFlags, res.v};
 }
 
+bv5_bv16 softfloat_bf16muladd(uint64_t rm, uint64_t v1, uint64_t v2, uint64_t v3) {
+  softfloat_init(rm);
+
+  bfloat16_t a, b, c, res;
+  a.v = v1;
+  b.v = v2;
+  c.v = v3;
+  res = bf16_mulAdd(a, b, c);
+
+  return {softfloat_exceptionFlags, res.v};
+}
+
 bv5_bv32 softfloat_f32muladd(uint64_t rm, uint64_t v1, uint64_t v2, uint64_t v3) {
   softfloat_init(rm);
 
@@ -239,6 +284,30 @@ bv5_bv32 softfloat_f16toui32(uint64_t rm, uint64_t v) {
   uint_fast8_t rm8 = uint8_of_rm(rm);
   a.v = v;
   res.v = f16_to_ui32(a, rm8, true);
+
+  return {softfloat_exceptionFlags, res.v};
+}
+
+bv5_bv32 softfloat_bf16toi32(uint64_t rm, uint64_t v) {
+  softfloat_init(rm);
+
+  bfloat16_t a;
+  float32_t res;
+  uint_fast8_t rm8 = uint8_of_rm(rm);
+  a.v = v;
+  res.v = bf16_to_i32(a, rm8, true);
+
+  return {softfloat_exceptionFlags, res.v};
+}
+
+bv5_bv32 softfloat_bf16toui32(uint64_t rm, uint64_t v) {
+  softfloat_init(rm);
+
+  bfloat16_t a;
+  float32_t res;
+  uint_fast8_t rm8 = uint8_of_rm(rm);
+  a.v = v;
+  res.v = bf16_to_ui32(a, rm8, true);
 
   return {softfloat_exceptionFlags, res.v};
 }
@@ -595,6 +664,55 @@ bv5_bool softfloat_f16eq(uint64_t v1, uint64_t v2) {
   a.v = v1;
   b.v = v2;
   bool res = f16_eq(a, b);
+
+  return {softfloat_exceptionFlags, res};
+}
+
+bv5_bool softfloat_bf16lt(uint64_t v1, uint64_t v2) {
+  softfloat_init(0);
+
+  bfloat16_t a, b;
+  a.v = v1;
+  b.v = v2;
+  bool res = bf16_lt(a, b);
+
+  return {softfloat_exceptionFlags, res};
+}
+
+bv5_bool softfloat_bf16lt_quiet(uint64_t v1, uint64_t v2) {
+  softfloat_init(0);
+
+  // SoftFloat has no bf16_lt_quiet. bf16_lt raises invalid for any NaN, so
+  // only keep it if one of the operands is a signaling NaN.
+  bfloat16_t a, b;
+  a.v = v1;
+  b.v = v2;
+  bool res = bf16_lt(a, b);
+  if (!bf16_isSignalingNaN(a) && !bf16_isSignalingNaN(b)) {
+    softfloat_exceptionFlags &= ~softfloat_flag_invalid;
+  }
+
+  return {softfloat_exceptionFlags, res};
+}
+
+bv5_bool softfloat_bf16le(uint64_t v1, uint64_t v2) {
+  softfloat_init(0);
+
+  bfloat16_t a, b;
+  a.v = v1;
+  b.v = v2;
+  bool res = bf16_le(a, b);
+
+  return {softfloat_exceptionFlags, res};
+}
+
+bv5_bool softfloat_bf16eq(uint64_t v1, uint64_t v2) {
+  softfloat_init(0);
+
+  bfloat16_t a, b;
+  a.v = v1;
+  b.v = v2;
+  bool res = bf16_eq(a, b);
 
   return {softfloat_exceptionFlags, res};
 }
