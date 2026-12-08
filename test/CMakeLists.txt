@@ -255,6 +255,12 @@ function(filter_arch_tests test_elfs elfs_to_use_varname)
     list(FILTER test_elfs EXCLUDE REGEX ".*/ExceptionsZaamo-00\\.elf$")
     list(FILTER test_elfs EXCLUDE REGEX ".*/Zama16b-00\\.elf$")
 
+    # These tests expect a misaligned LR/SC to an invalid page to raise an
+    # access fault, which is what the model did before
+    # https://github.com/riscv/sail-riscv/issues/2150 was fixed. A page fault
+    # now takes priority because an access fault depends on the physical address.
+    list(FILTER test_elfs EXCLUDE REGEX ".*/sv3[29]_exceptions_Zalrsc_[MSU]mode\\.elf$")
+
     # ACT split the numbered Ssstrict tests into _CSR/_IllegalInstr/_VectorInstr.
     # These expect accesses to vsstatus and hfence.vvma to raise an illegal instruction,
     # but both are legal once H is enabled. The signatures assume a non-H config.

@@ -30,12 +30,11 @@
 // do not cross a page boundary are passed down intact to `mem.sail`,
 // where PMA checks are done.
 
-function plat_misaligned_exception(access : MemoryAccessType(mem_payload), res : bool) -> option(misaligned_exception) = {
+private function plat_misaligned_exception(access : MemoryAccessType(mem_payload)) -> option(misaligned_exception) =
   if is_amo_access(access) then plat_misaligned_access.amo
-  else if res then plat_misaligned_access.lrsc
+  else if is_load_reserved(access) | is_store_conditional(access) then plat_misaligned_access.lrsc
   else if is_vector_access(access) then plat_misaligned_access.vector
   else plat_misaligned_access.load_store
-}
 
 function is_vmem_active(eff_priv : Privilege) -> bool =
   if   privLevel_is_virtual(eff_priv)
@@ -158,6 +157,48 @@ private function with_excinst_offset(e : ExecutionResult, vaddr : virtaddr) -> E
 function memory_exception(e : ExceptionType, excinfo : xlenbits, access_info : AccessInfo) -> ExecutionResult =
   trap(mem_exception_context(e, excinfo, access_info))
 
+// Check configured misaligned exceptions. Because an access fault depends on
+// the physical address, any page or guest-page fault from translating a
+// touched page has higher priority (riscv/riscv-isa-manual#3469).
+// Page-crossing LR/SC/AMOs are also pre-translated when no global fault is
+// configured, because they are not split across pages below.
+// As for split accesses, pointer masking is applied to each page's address.
+function check_misaligned_access forall 'width, is_mem_width_wide('width).
+  (vaddr : virtaddr, width : int('width), access : MemoryAccessType(mem_payload), access_info : AccessInfo)
+  -> option(ExecutionResult) = {
+  if is_aligned_addr(vaddr, width) then return None();
+
+  let fault_after : bool = match plat_misaligned_exception(access) {
+    Some(AlignmentException) =>
+      return Some(memory_exception(alignmentFaultFromAccessType(access), bits_of(vaddr), access_info)),
+    Some(AccessFault) => true,
+    None()            => false,
+  };
+
+  let eff_priv = access_info.eff_privilege;
+  let (in_page_bytes, next_page_bytes) = split_on_page_boundary(bits_of(vaddr), width);
+  let next_page : option(xlenbits) =
+    if next_page_bytes > 0 then Some(bits_of(vaddr) + in_page_bytes) else None();
+  let unsplit = is_amo_access(access) | is_load_reserved(access) | is_store_conditional(access);
+  if (fault_after | (unsplit & is_some(next_page))) & is_vmem_active(eff_priv) then {
+    foreach (i from 0 to 1) {
+      let on_next_page = if sys_misaligned_order_decreasing then i == 0 else i == 1;
+      let addr : option(xlenbits) = if on_next_page then next_page else Some(bits_of(vaddr));
+      match addr {
+        None()     => (),
+        Some(addr) => match translateAddr(transform_effective_address(Virtaddr(addr), access_info), access, eff_priv) {
+          Err(e, _)   => return Some(with_excinst_offset(trap(e), vaddr)),
+          Ok(_, _, _) => (),
+        },
+      }
+    }
+  };
+
+  if fault_after
+  then Some(memory_exception(accessFaultFromAccessType(access), bits_of(vaddr), access_info))
+  else None()
+}
+
 // Helper for translated read access.
 private function translate_and_read_value forall 'width, 0 < 'width <= max_mem_access.
   (vaddr : virtaddr, width : int('width), access : MemoryAccessType(mem_payload), access_info : AccessInfo, aq : bool, rl : bool, res : bool)
@@ -198,18 +239,9 @@ function vmem_read_addr(vaddr, width, access, access_info, aq, rl, res) = {
 
   let eff_priv = access_info.eff_privilege;
 
-  // "LR faults like a normal load, even though it's in the AMO major opcode space."
-  // - Andrew Waterman, isa-dev, 10 Jul 2018.
-  if not(is_aligned_addr(vaddr, width)) then {
-    match plat_misaligned_exception(access, res) {
-      Some(AccessFault)        => return Err(memory_exception(E_Load_Access_Fault(), bits_of(vaddr), access_info)),
-      Some(AlignmentException) => return Err(memory_exception(E_Load_Addr_Align(), bits_of(vaddr), access_info)),
-      // Even if the CPU does support misaligned accesses, it might be
-      // that the PMA doesn't support misaligned accesses so you can
-      // still get a fault later, but this will be after address
-      // translation below.
-      None()                   => (),
-    };
+  match check_misaligned_access(vaddr, width, access, access_info) {
+    Some(e) => return Err(e),
+    None()  => (),
   };
 
   let vaddr_bits = bits_of(vaddr);
@@ -325,13 +357,9 @@ function vmem_write_addr(vaddr, width, data, access, access_info, aq, rl, res) =
 
   let eff_priv = access_info.eff_privilege;
 
-  // See comments in vmem_read_addr for an explanation of this check.
-  if not(is_aligned_addr(vaddr, width)) then {
-    match plat_misaligned_exception(access, res) {
-      Some(AccessFault)        => return Err(memory_exception(E_SAMO_Access_Fault(), bits_of(vaddr), access_info)),
-      Some(AlignmentException) => return Err(memory_exception(E_SAMO_Addr_Align(), bits_of(vaddr), access_info)),
-      None()                   => (),
-    };
+  match check_misaligned_access(vaddr, width, access, access_info) {
+    Some(e) => return Err(e),
+    None()  => (),
   };
 
   // See vmem_read_addr above for additional comments.
