@@ -1,5 +1,11 @@
 set(generated_config_filenames)
 
+if(BUILD_RELEASE)
+    set(CONFIG_SCHEMA_LINE "  \"$schema\": \"https://github.com/riscv/sail-riscv/releases/download/${sail_riscv_release_version}/sail_riscv_config_schema.json\",\n")
+else()
+    set(CONFIG_SCHEMA_LINE "")
+endif()
+
 # Create a variety of configuration files for different XLEN/ELEN/VLENs.
 foreach(CONFIG__BASE__XLEN IN ITEMS 32 64)
     foreach(CONFIG__V__ELEN_EXP RANGE 5 6)
