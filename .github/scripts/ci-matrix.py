@@ -110,7 +110,12 @@ def define_build_matrix_entries() -> list[Build]:
 # and a test runner is used per label per build.
 
 
-sail_riscv_test_labels: list[str] = ["GeneralTest", "VectorTest", "HypervisorTest"]
+sail_riscv_test_labels: list[str] = [
+    "GeneralTestRV32",
+    "GeneralTestRV64",
+    "VectorTest",
+    "HypervisorTest",
+]
 
 
 def define_test_matrix_entries(builds: list[Build]) -> list[Test]:

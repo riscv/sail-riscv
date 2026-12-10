@@ -1,0 +1,155 @@
+{
+  "extensions": {
+    "V": {
+      "vlen_exp": 10
+    },
+    "Sdtrig": {
+      "num_triggers": 4,
+      "hcontext": {
+        "width": 14
+      },
+      "scontext": {
+        "width": 32
+      },
+      "triggers": [
+        {
+          "mcontrol6": {
+            "maskmax6": 31,
+            "address_select_matches_all_addresses": true,
+            "supported_address_access_sizes": {
+              "bits8": true,
+              "bits16": true,
+              "bits32": true,
+              "bits48": false,
+              "bits64": false,
+              "bits128": false
+            },
+            "supported_data_access_sizes": {
+              "bits8": true,
+              "bits16": true,
+              "bits32": true,
+              "bits48": false,
+              "bits64": false
+            },
+            "allowed_modes": {
+              "m": true,
+              "s": true,
+              "u": true,
+              "vs": true,
+              "vu": true
+            },
+            "allowed_accesses": "Allow_All",
+            "allow_chain": true,
+            "textra_cfg": {
+              "Some": {
+                "mhselect": {
+                  "mcontext_match": true,
+                  "vmid_match": true
+                },
+                "sselect": {
+                  "scontext_match": true,
+                  "asid_match": true
+                }
+              }
+            },
+            "tselects": [0, 1, 2, 3]
+          }
+        },
+        {
+          "icount": {
+            "count_is_hardwired_one": false,
+            "self_write_sets_pending": false,
+            "allowed_modes": {
+              "m": true,
+              "s": true,
+              "u": true,
+              "vs": true,
+              "vu": true
+            },
+            "textra_cfg": {
+              "Some": {
+                "mhselect": {
+                  "mcontext_match": true,
+                  "vmid_match": true
+                },
+                "sselect": {
+                  "scontext_match": true,
+                  "asid_match": true
+                }
+              }
+            },
+            "tselects": [0, 1, 2, 3]
+          }
+        },
+        {
+          "itrigger": {
+            "supported_interrupts": {
+              "len": "xlen",
+              "value": "0x3EEE"
+            },
+            "allowed_modes": {
+              "m": true,
+              "s": true,
+              "u": true,
+              "vs": true,
+              "vu": true
+            },
+            "textra_cfg": {
+              "Some": {
+                "mhselect": {
+                  "mcontext_match": true,
+                  "vmid_match": true
+                },
+                "sselect": {
+                  "scontext_match": true,
+                  "asid_match": true
+                }
+              }
+            },
+            "tselects": [0, 1, 2, 3]
+          }
+        },
+        {
+          "etrigger": {
+            "supported_exceptions": {
+              "len": "xlen",
+              "value": "0xFDBFFF"
+            },
+            "allowed_modes": {
+              "m": true,
+              "s": true,
+              "u": true,
+              "vs": true,
+              "vu": true
+            },
+            "textra_cfg": {
+              "Some": {
+                "mhselect": {
+                  "mcontext_match": true,
+                  "vmid_match": true
+                },
+                "sselect": {
+                  "scontext_match": true,
+                  "asid_match": true
+                }
+              }
+            },
+            "tselects": [0, 1, 2, 3]
+          }
+        }
+      ]
+    },
+    "Smdbltrp": {
+      "supported": true
+    },
+    "Ssdbltrp": {
+      "supported": true
+    }
+  },
+  "memory": {
+    "pmp": {
+      "count": 64,
+      "usable_count": 64
+    }
+  }
+}

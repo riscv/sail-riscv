@@ -16,7 +16,8 @@
 #
 # The current test labels are:
 #
-# GeneralTest     (for `riscv-tests` and `riscv-arch-tests`)
+# GeneralTestRV32 (for RV32 `riscv-tests` and `riscv-arch-tests`)
+# GeneralTestRV64 (for RV64 `riscv-tests` and `riscv-arch-tests`)
 # VectorTest      (for `riscv-vector-tests`)
 # HypervisorTest  (for `damo-tests`)
 #
@@ -187,7 +188,7 @@ if(ENABLE_RISCV_TESTS)
                     ${elf}
             )
             set_property(TEST "${elf_name}"
-                PROPERTY LABELS GeneralTest
+                PROPERTY LABELS GeneralTestRV${xlen}
             )
         endforeach()
     endforeach()
@@ -232,53 +233,12 @@ endif()
 option(ENABLE_RISCV_ARCH_TESTS "Enable riscv-arch-tests" OFF)
 
 function(filter_arch_tests test_elfs elfs_to_use_varname)
-    # These tests pass with a config matching the one used in
-    # `riscv-arch-test`, but which differs from the ones generated in
-    # our build.  They can be re-enabled once we support more granular
-    # test-specific configurations in CI.
-    list(FILTER test_elfs EXCLUDE REGEX ".*/InterruptsS-00\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/InterruptsSm-00\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/InterruptsSSm-00\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/InterruptsU-00\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/S-00\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictS-01\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictS-02\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/UV-00\\.elf$")
-
-    # These tests fail because
-    # https://github.com/riscv/sail-riscv/pull/1734 does not raise
-    # exceptions for misaligned atomics before address translation by
-    # default.  Instead, exception behavior in these cases is handled
-    # by the MAG PMA.  These tests pass if `misaligned.exceptions.amo`
-    # is specified with the previous default value (`"Some": "AccessFault"`).
-    list(FILTER test_elfs EXCLUDE REGEX ".*/sv3[29]_exceptions_Zaamo_[MSU]mode\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/ExceptionsZaamo-00\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/Zama16b-00\\.elf$")
-
-    # ACT split the numbered Ssstrict tests into _CSR/_IllegalInstr/_VectorInstr.
-    # These expect accesses to vsstatus and hfence.vvma to raise an illegal instruction,
-    # but both are legal once H is enabled. The signatures assume a non-H config.
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictS_CSR-0[01]\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictSm_CSR-0[012]\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictS_IllegalInstr-03\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictSm_IllegalInstr-03\\.elf$")
-
-    # These tests fail because
-    # https://github.com/riscv/sail-riscv/pull/1690 strengthened illegal
-    # instruction checks for vector instructions, and
-    # https://github.com/riscv/sail-riscv/pull/1698 for source register
-    # overlaps. The signatures expect the reserved encodings to execute.
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictS_VectorInstr-0[01]\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictSm_VectorInstr-0[01]\\.elf$")
-    list(FILTER test_elfs EXCLUDE REGEX ".*/SsstrictU_VectorInstr-0[01]\\.elf$")
-
-    # This checks bit 24 (P1P13) of mstateen0h, which became writable
-    # when hedelegh was gated on it. The signature assumes a non-H config.
-    list(FILTER test_elfs EXCLUDE REGEX ".*/sail-rv32-max/.*/Smstateen-00\\.elf$")
-    # This checks bit 57 (CONTEXT) of mstateen0, which became writable
-    # when hcontext and scontext were gated on it.  The signature assumes
-    # no support for Sdtrig with hcontext and/or scontext.
-    list(FILTER test_elfs EXCLUDE REGEX ".*/sail-rv64-max/.*/Smstateen-00\\.elf$")
+    # Exclude tests that are known to fail for specific reasons.
+    # Add a comment explaining why each test is excluded.
+    #
+    # Example:
+    # <reason for exclusion>
+    # list(FILTER test_elfs EXCLUDE REGEX ".*/InterruptsS-00\\.elf$")
 
     set(${elfs_to_use_varname} "${test_elfs}" PARENT_SCOPE)
 endfunction()
@@ -293,13 +253,6 @@ if(ENABLE_RISCV_ARCH_TESTS)
         "${TARBALL_NAME}"
         "${DOWNLOAD_URL}"
     )
-
-    # ACT builds the arch-test signatures with VLEN=1024. Our generated
-    # configs only go up to VLEN=512, so override the default config.
-    # The default configs already match ACT on ELEN=64 and the Full vector
-    # support level for both XLENs.
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/arch_test_override.json"
-         "{\"extensions\": {\"V\": {\"vlen_exp\": 10}}}\n")
 
     foreach(xlen IN ITEMS 32 64)
         file(GLOB_RECURSE elf_list CONFIGURE_DEPENDS LIST_DIRECTORIES false
@@ -323,11 +276,11 @@ if(ENABLE_RISCV_ARCH_TESTS)
                 COMMAND
                     "${SAIL_RISCV_SIM_BINARY}"
                     ${xlen_flag}
-                    --config-override "${CMAKE_CURRENT_BINARY_DIR}/arch_test_override.json"
+                    --config-override "${CMAKE_CURRENT_SOURCE_DIR}/arch_test_override_rv${xlen}.json"
                     ${elf}
             )
             set_property(TEST "${elf_name}"
-                PROPERTY LABELS GeneralTest
+                PROPERTY LABELS GeneralTestRV${xlen}
             )
         endforeach()
     endforeach()
