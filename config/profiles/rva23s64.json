@@ -1,0 +1,78 @@
+{
+  "xlen": 64,
+  "extensions": [
+    // RVA23U64
+    "M",
+    "A",
+    "F",
+    "D",
+    "B",
+    "Zicsr",
+    "Zicntr",
+    "Zihpm",
+    // C is Zca and Zcd on RV64
+    "Zca",
+    "Zcd",
+    "Ziccif",
+    "Ziccrse",
+    "Ziccamoa",
+    "Zicclsm",
+    "Zihintpause",
+    "Zic64b",
+    "Zicbom",
+    "Zicbop",
+    "Zicboz",
+    "Zfhmin",
+    "Zkt",
+    "V",
+    "Zvfhmin",
+    "Zvbb",
+    "Zvkt",
+    "Zihintntl",
+    "Zicond",
+    "Zimop",
+    "Zcmop",
+    "Zcb",
+    "Zfa",
+    "Zawrs",
+    // RVA23S64
+    "U",
+    "S",
+    "Zifencei",
+    "Svbare",
+    "Sv39",
+    "Svade",
+    "Ssccptr",
+    "Sstvecd",
+    "Sstvala",
+    "Sscounterenw",
+    "Svpbmt",
+    "Svinval",
+    "Svnapot",
+    "Sstc",
+    "Sscofpmf",
+    "Ssnpm",
+    "Sha",
+    // Sha parts
+    "H",
+    "Ssstateen",
+    "Shcounterenw",
+    "Shgatpa",
+    "Shtvala",
+    "Shvsatpa",
+    "Shvstvala",
+    "Shvstvecd"
+  ],
+  "parameters": {
+    "extensions": {
+      "V": { "vlen_exp": 7 },
+      // CSRIND and CONTEXT features are off, bits must be read-only zero
+      "Stateen": {
+        "hstateen0": {
+          "CSRIND": "CSRBit_ReadOnlyZero",
+          "CONTEXT": "CSRBit_ReadOnlyZero"
+        }
+      }
+    }
+  }
+}

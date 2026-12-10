@@ -82,6 +82,20 @@ set(generated_config_filenames "${generated_config_filenames}" PARENT_SCOPE)
 # Embed the default configs in a C header.
 file(READ "${CMAKE_CURRENT_BINARY_DIR}/rv64d_v256_e64.json" DEFAULT_JSON)
 file(READ "${CMAKE_CURRENT_BINARY_DIR}/rv32d_v256_e64.json" DEFAULT_JSON_RV32)
+
+# Every file in profiles/ is a profile
+file(GLOB profile_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/profiles/*.json")
+set(profile_names)
+set(PROFILE_TABLE "")
+foreach(f IN LISTS profile_files)
+    cmake_path(GET f STEM name)
+    list(APPEND profile_names "${name}")
+    file(READ "${f}" json)
+    string(APPEND PROFILE_TABLE "    {\"${name}\", R\"##(${json})##\"},\n")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${f}")
+endforeach()
+set(profile_names "${profile_names}" PARENT_SCOPE)
+
 configure_file("default_config.h.in" "default_config.h" @ONLY)
 
 add_library(default_config INTERFACE

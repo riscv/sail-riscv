@@ -16,6 +16,7 @@ struct CLIOptions {
   bool do_print_dts = false;
   bool do_validate_config = false;
   bool do_print_isa = false;
+  std::string rv_profile = {};
   std::string dump_memory_prefix = {};
   bool do_print_gdb_target_xml = false;
 

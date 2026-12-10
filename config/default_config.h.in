@@ -1,4 +1,11 @@
 #pragma once
 
+#include <map>
+#include <string>
+
 constexpr const char* DEFAULT_JSON = R"##(@DEFAULT_JSON@)##";
 constexpr const char* DEFAULT_JSON_RV32 = R"##(@DEFAULT_JSON_RV32@)##";
+
+// profile name to profile json
+inline const std::map<std::string, const char*> PROFILES = {
+@PROFILE_TABLE@};

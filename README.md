@@ -114,6 +114,15 @@ or a custom configuration file as a base, the `--config-override` option can be
 used. This option allows one or more additional JSON configuration files to be specified,
 whose fields take precedence over those in the base configuration.
 
+A configuration can also be selected by profile using `--profile=<PROFILE>`
+(see `--help` for the available profiles). This enables all mandatory extensions
+defined by the given profile and disables everything else. All other configuration
+options keep their default values, except for a few the profile sets itself
+(e.g. VLEN=128). These can still be overridden using `--config-override`, for
+example to enable an optional extension of the profile. Combined with `--profile`,
+the `--validate-config`, `--print-default-config` and `--print-isa-string` options
+validate the profile, print its full configuration and print its ISA string.
+
 ### Booting OS images
 
 For booting operating system images, see the information under the

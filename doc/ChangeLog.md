@@ -1,3 +1,10 @@
+# Release notes for the next version
+
+- The command line interface has been updated:
+  - A `--profile` option has been added to select a configuration by
+    profile (currently RVA23S64). It enables the mandatory extensions of
+    the profile and disables all others, see `config/profiles/`.
+
 # Release notes for version 0.17.1
 
 This is a bug-fix release for the bug listed below.
