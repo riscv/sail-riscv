@@ -111,6 +111,18 @@ const char *get_default_rv32_config() {
   return DEFAULT_JSON_RV32;
 }
 
+const char *get_profile_config(const std::string &name) {
+  return PROFILES.at(name);
+}
+
+std::vector<std::string> get_profile_names() {
+  std::vector<std::string> names;
+  for (const auto &[name, json] : PROFILES) {
+    names.push_back(name);
+  }
+  return names;
+}
+
 const char *get_config_schema() {
   return CONFIG_SCHEMA;
 }

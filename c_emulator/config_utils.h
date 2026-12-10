@@ -17,6 +17,8 @@ std::string get_config_string(const std::vector<const char *> &keypath);
 
 const char *get_default_config();
 const char *get_default_rv32_config();
+const char *get_profile_config(const std::string &name);
+std::vector<std::string> get_profile_names();
 
 const char *get_config_schema();
 

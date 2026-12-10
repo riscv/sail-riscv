@@ -154,6 +154,18 @@ foreach (config_filename IN LISTS generated_config_filenames)
     )
 endforeach()
 
+# Validate the profiles too.
+foreach (profile IN LISTS profile_names)
+    add_custom_command(
+        TARGET sail_riscv_sim
+        POST_BUILD
+        COMMAND $<TARGET_FILE:sail_riscv_sim>
+                    --validate-config
+                    --profile ${profile}
+        VERBATIM
+    )
+endforeach()
+
 target_compile_options(sail_riscv_sim PRIVATE
   -Wall
   -Wextra

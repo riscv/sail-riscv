@@ -1,5 +1,6 @@
 #include "cli_options.h"
 #include "CLI11.hpp"
+#include "config_utils.h"
 
 CLIOptions parse_cli(int argc, char **argv) {
   CLI::App app("Sail RISC-V Model");
@@ -15,6 +16,8 @@ CLIOptions parse_cli(int argc, char **argv) {
   app.add_flag("--validate-config", opts.do_validate_config, "Exit after config validation (it is always validated)");
   app.add_flag("--print-device-tree", opts.do_print_dts, "Print device tree");
   app.add_flag("--print-isa-string", opts.do_print_isa, "Print ISA string");
+  app.add_option("--profile", opts.rv_profile, "Use the configuration for the given profile")
+    ->check(CLI::IsMember(get_profile_names()));
   app
     .add_option(
       "--dump-memory",
@@ -29,7 +32,7 @@ CLIOptions parse_cli(int argc, char **argv) {
     "Enable experimental extensions"
   );
   app.add_flag("--use-abi-names", opts.config_use_abi_names, "Use ABI register names in trace log");
-  app.add_flag("--rv32", opts.use_rv32_default, "Use the default RV32 configuration");
+  app.add_flag("--rv32", opts.use_rv32_default, "Use the default RV32 configuration")->excludes("--profile");
   app.add_flag(
     "--disable-trap-loop-detection",
     opts.disable_trap_loop_detection,
@@ -48,7 +51,7 @@ CLIOptions parse_cli(int argc, char **argv) {
   app.add_option("--config", opts.config_file, "Configuration file")
     ->check(CLI::ExistingFile)
     ->option_text("<file>")
-    ->excludes("--rv32");
+    ->excludes("--rv32", "--profile");
   app
     .add_option(
       "--config-override",

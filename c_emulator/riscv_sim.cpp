@@ -19,6 +19,7 @@
 
 #include <asio.hpp>
 #include <fcntl.h>
+#include <set>
 
 using std::chrono::duration_cast;
 using std::chrono::milliseconds;
@@ -127,6 +128,56 @@ void deep_merge_json(jsoncons::json &base, const jsoncons::json &json_override, 
   }
 
   base = json_override;
+}
+
+void apply_profile(jsoncons::json &base, const jsoncons::json &profile) {
+  // TODO: For now we only support profiles with XLEN=64, since we always start from the
+  // RV64 default config. Just setting base.xlen to 32 is not enough because a bunch of other
+  // values depend on XLEN too (physical address bits, ASID and VMID etc.), so for
+  // XLEN=32 profiles we would need to start from the RV32 default config instead.
+
+  std::set<std::string> profile_extensions;
+  for (const auto &extension : profile["extensions"].array_range()) {
+    profile_extensions.insert(extension.as<std::string>());
+  }
+
+  // catch typos
+  const jsoncons::json &base_extensions = base["extensions"];
+  for (const auto &name : profile_extensions) {
+    if (name == "C") {
+      throw std::runtime_error("Profile lists 'C', but C is derived from Zca, Zcf and Zcd: list those instead.");
+    }
+    bool is_stateen = name == "Smstateen" || name == "Ssstateen";
+    bool known = is_stateen ? base_extensions["Stateen"].contains(name) : base_extensions.contains(name);
+    if (!known) {
+      throw std::runtime_error("Profile lists unknown extension '" + name + "'.");
+    }
+  }
+
+  for (auto &extension : base["extensions"].object_range()) {
+    std::string key = extension.key();
+    if (key == "C") {
+      continue;
+    } else if (key == "V") {
+      if (!profile_extensions.contains("V")) {
+        base["extensions"]["V"]["support_level"] = "Disabled";
+      }
+      continue;
+    } else if (key == "Stateen") {
+      for (const std::string sub : {"Smstateen", "Ssstateen"}) {
+        base["extensions"]["Stateen"][sub]["supported"] = profile_extensions.contains(sub);
+      }
+      continue;
+    } else {
+      base["extensions"][key]["supported"] = profile_extensions.contains(key);
+    }
+  }
+
+  // parameters follow the same rules as config overrides
+  if (profile.contains("parameters")) {
+    std::vector<std::string> path;
+    deep_merge_json(base, profile["parameters"], path);
+  }
 }
 
 void write_dtb_to_rom(ModelImpl &model, const std::string &filename, elf_info &elf_info) {
@@ -315,7 +366,9 @@ void write_memory_dumps(const std::vector<MemoryRegion> &regions, const std::str
 std::string describe_config(const CLIOptions &opts) {
   std::ostringstream config_desc;
 
-  if (opts.config_file.empty()) {
+  if (!opts.rv_profile.empty()) {
+    config_desc << opts.rv_profile << " profile configuration";
+  } else if (opts.config_file.empty()) {
     config_desc << "default configuration";
   } else {
     config_desc << "configuration in " << opts.config_file;
@@ -650,7 +703,14 @@ InitResult preinit_args(const CLIOptions &opts, std::string &config_json_string)
     return InitResult::ExitSuccess;
   }
   if (opts.do_print_default_config) {
-    printf("%s", opts.use_rv32_default ? get_default_rv32_config() : get_default_config());
+    if (!opts.rv_profile.empty()) {
+      jsoncons::json config = parse_json_or_exit(get_default_config(), "default configuration");
+      jsoncons::json profile = parse_json_or_exit(get_profile_config(opts.rv_profile), "profile " + opts.rv_profile);
+      apply_profile(config, profile);
+      std::cout << jsoncons::pretty_print(config) << '\n';
+    } else {
+      printf("%s", opts.use_rv32_default ? get_default_rv32_config() : get_default_config());
+    }
     return InitResult::ExitSuccess;
   }
   if (opts.do_print_config_schema) {
@@ -687,6 +747,13 @@ InitResult preinit_args(const CLIOptions &opts, std::string &config_json_string)
   const std::string base_source_desc =
     opts.config_file.empty() ? "default configuration" : "configuration file " + opts.config_file;
   jsoncons::json config_json = parse_json_or_exit(config_json_string, base_source_desc);
+
+  // Handle profiles, this needs to be handled before we overwrite values
+  if (!opts.rv_profile.empty()) {
+    jsoncons::json profile = parse_json_or_exit(get_profile_config(opts.rv_profile), "profile " + opts.rv_profile);
+    apply_profile(config_json, profile);
+  }
+
   for (const auto &override_path : opts.config_overrides) {
     std::string override_json_string = read_file_to_string(override_path);
     jsoncons::json override_item = parse_json_or_exit(override_json_string, "override file " + override_path);
