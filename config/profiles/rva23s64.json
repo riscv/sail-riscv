@@ -64,8 +64,16 @@
     "Shvstvecd"
   ],
   "parameters": {
+    // Some extensions can't be configured via "supported", so we enable them by setting the corresponding
+    // config options This is needed, since the default config options of the model can change.
+    // Ss1p13
+    "base": { "privileged_isa_version": "Privileged_ISA_1_13" },
+    // Za64rs needs reservation sets of at most 64 bytes
+    "platform": { "reservation": { "reservation_set_size_exp": 3 } },
     "extensions": {
       "V": { "vlen_exp": 7 },
+      // Ssnpm must support PMLEN=7
+      "Ssnpm": { "supported_pmlen_7": true },
       // CSRIND and CONTEXT features are off, bits must be read-only zero
       "Stateen": {
         "hstateen0": {
