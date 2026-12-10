@@ -629,7 +629,7 @@ function clause execute MRET() = {
     mstatus[MPP]  = privLevel_to_bits(if currentlyEnabled(Ext_U) then User else Machine);
     mstatus[MPV]  = 0b0;
 
-    if   cur_privilege != Machine
+    if   cur_privilege != Machine & xret_clears_mstatus_mprv
     then mstatus[MPRV] = 0b0;
 
     xret_clear_dbltrp(prev_priv, cur_privilege);
@@ -640,9 +640,9 @@ function clause execute MRET() = {
     if hartSupports(Ext_Sdtrig)
     then tcontrol_mret_from_mmode();
 
-    long_csr_write_callback("mstatus", "mstatush", read_mstatus().bits);
+    long_csr_write_callback(csr_name_map("mstatus"), csr_name_map("mstatush"), read_mstatus().bits);
     if   xret_modifies_vsstatus(prev_priv, cur_privilege)
-    then csr_write_callback("vsstatus", vsstatus.bits[xlen - 1 .. 0]);
+    then csr_write_callback(csr_name_map("vsstatus"), vsstatus.bits[xlen - 1 .. 0]);
 
     if   get_config_print_exception()
     then print_log("ret-ing from " ^ to_str(prev_priv) ^ " to " ^ to_str(cur_privilege));
@@ -701,7 +701,7 @@ function clause execute SRET() = {
         mstatus[SPP]  = 0b0;
         mstatus[SIE]  = mstatus[SPIE];
         mstatus[SPIE] = 0b1;
-        if new_priv != Machine
+        if new_priv != Machine & xret_clears_mstatus_mprv
         then mstatus[MPRV] = 0b0;
         cur_privilege = new_priv;
         Supervisor
@@ -712,11 +712,11 @@ function clause execute SRET() = {
     if   hartSupports(Ext_Zicfilp)
     then zicfilp_restore_elp_on_xret(sRET, prev_priv, cur_privilege);
 
-    long_csr_write_callback("mstatus", "mstatush", read_mstatus().bits);
+    long_csr_write_callback(csr_name_map("mstatus"), csr_name_map("mstatush"), read_mstatus().bits);
     if   privLevel_is_virtual(prev_priv) | xret_modifies_vsstatus(prev_priv, cur_privilege)
-    then csr_write_callback("vsstatus", vsstatus.bits[xlen - 1 .. 0])
+    then csr_write_callback(csr_name_map("vsstatus"), vsstatus.bits[xlen - 1 .. 0])
     else if currentlyEnabled(Ext_H)
-    then csr_write_callback("hstatus", hstatus.bits[xlen - 1 .. 0]);
+    then csr_write_callback(csr_name_map("hstatus"), hstatus.bits[xlen - 1 .. 0]);
 
     if   get_config_print_exception()
     then print_log("ret-ing from " ^ to_str(prev_priv) ^ " to " ^ to_str(cur_privilege));
@@ -755,15 +755,12 @@ function clause execute WFI() =
     // `run_hart_waiting()`.
     Supervisor        => Enter_Wait(WAIT_WFI),
     User              => if plat_wfi_available_to_usermode then Enter_Wait(WAIT_WFI) else Illegal_Instruction(),
-    // VU never waits. Raises virtual immediately when TW=0, illegal when TW=1
     VirtualUser       => if mstatus[TW] == 0b1
-                         then Illegal_Instruction()
+                         then if plat_wfi_available_to_usermode then Enter_Wait(WAIT_WFI) else Illegal_Instruction()
                          else Virtual_Instruction(),
-    // VS raises illegal immediately when TW=1
-    // when TW=0, enters wait, VTW checked on timeout in run_hart_waiting()
-    VirtualSupervisor => if mstatus[TW] == 0b1
-                         then Illegal_Instruction()
-                         else Enter_Wait(WAIT_WFI),
+    // mstatus[TW]/hstatus[VTW] are checked when the wait times out in
+    // `run_hart_waiting()`.
+    VirtualSupervisor => Enter_Wait(WAIT_WFI),
   }
 
 mapping clause assembly = WFI() <-> "wfi"

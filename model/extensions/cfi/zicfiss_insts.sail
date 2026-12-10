@@ -45,7 +45,7 @@ function clause execute SSPUSH(rs2) = {
 
   match vmem_write_addr(vaddr, width, X(rs2), access, access_info, false, false, false) {
     Ok(_)  => { ssp = vaddr_bits;
-                csr_write_callback("ssp", ssp);
+                csr_write_callback(csr_name_map("ssp"), ssp);
                 RETIRE_SUCCESS },
     Err(e) => e,
   }
@@ -100,7 +100,7 @@ function clause execute SSPOPCHK(rs1) = {
         trap(make_shadow_stack_exception())
       } else {
         ssp = ssp + width;
-        csr_write_callback("ssp", ssp);
+        csr_write_callback(csr_name_map("ssp"), ssp);
         RETIRE_SUCCESS
       }
     },
@@ -186,7 +186,7 @@ function clause execute SSAMOSWAP(aq, rl, rs2, rs1, width, rd) = {
 
   // See `zaamo_insts.sail` for an explanation of the current implementation of
   // trigger handling for AMOs.
-  match match_memory_trigger_before(cur_privilege, TriggerAddress(TriggerAddress_AMO, bits_of(vaddr), width)) {
+  match match_memory_trigger_before(cur_privilege, TriggerAddress(TriggerAddress_AMO, bits_of(vaddr), width), access_is_gva(access_info)) {
     Some(pti) => return PendingTrigger(pti),
     None()    => (),
   };
@@ -253,7 +253,7 @@ function clause execute SSAMOSWAP(aq, rl, rs2, rs1, width, rd) = {
 
   // See `zaamo_insts.sail` for an explanation of the current implementation of
   // trigger handling for AMOs.
-  match_memory_trigger_after(cur_privilege, TriggerAMOData(bits_of(vaddr), mem_val, write_val, width));
+  match_memory_trigger_after(cur_privilege, TriggerAMOData(bits_of(vaddr), mem_val, write_val, width), access_is_gva(access_info));
 
   RETIRE_SUCCESS
 }

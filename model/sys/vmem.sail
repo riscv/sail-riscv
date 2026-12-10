@@ -189,15 +189,21 @@ function pt_walk(
 
       let pte_flags = Mk_PTE_Flags(pte[7 .. 0]);
       let pte_ext   = ext_bits_of_PTE(pte);
+      let ppn       = PPN_of_PTE(pte); // 22 or 44.
+      // NAPOT PTEs are currently reserved for level > 0, and only 64K NAPOT PTEs are valid.
+      let pte_napot_bits = 4;
+      let napot_reserved =
+        pte_ext[N] == 0b1 & (if level > 0
+                             then pte_reserved_bits_must_be_zero
+                             else currentlyEnabled(Ext_Svnapot) & ppn[pte_napot_bits - 1 .. 0] != 0b1000);
 
-      if pte_is_invalid(pte_flags, pte_ext, stage) then {
+      if pte_is_invalid(pte_flags, pte_ext, stage) | napot_reserved then {
         // Step 3 of VATP.
         ptw_fail_callback(stage, level, PTW_Invalid_PTE(), bits_of(pte_addr));
         Err(PTW_Invalid_PTE(), ext_ptw)
       }
       else {
         // Step 4 of VATP.
-        let ppn = PPN_of_PTE(pte); // 22 or 44.
         // The G bit is not used in G-stage PTEs and must be ignored by hardware.
         let global = global | (stage != G_Stage & pte_flags[G] == 0b1);
         if pte_is_non_leaf(pte_flags) then {
@@ -229,19 +235,10 @@ function pt_walk(
             },
             PTE_Check_Success(ext_ptw) => {
               let ppn = if level > 0 then {
-                // NAPOT PTEs are currently reserved for level > 0.
-                if pte_ext[N] == 0b1 & pte_reserved_bits_must_be_zero
-                then return Err(PTW_Invalid_PTE(), ext_ptw);
-
                 // Compose final PA in superpage:
                 // Superpage PPN @ lower VPNs @ page-offset
                 ppn[length(ppn) - 1 .. low_bits] @ vpn[low_bits - 1 .. 0]
               } else if currentlyEnabled(Ext_Svnapot) & pte_ext[N] == 0b1 then {
-                // Only 64K NAPOT PTEs are valid.
-                let pte_napot_bits = 4;
-                if ppn[pte_napot_bits - 1 .. 0] != 0b1000
-                then return Err(PTW_Invalid_PTE(), ext_ptw);
-
                 [ppn with (pte_napot_bits - 1) .. 0 = vpn[pte_napot_bits - 1 .. 0]]
               } else {
                 ppn
@@ -389,6 +386,11 @@ private function translate_TLB_hit forall 'v, is_sv_or_svx4_mode('v) . (
   let pte       = tlb_get_pte(pte_size, ent);  // Step 2 of VATP.
   let ext_pte   = ext_bits_of_PTE(pte);
   let pte_flags = Mk_PTE_Flags(pte[7 .. 0]);
+
+  // NOTE: menvcfg/henvcfg.SSE can change at runtime without a fence. If software
+  // changes this bit from 1 to 0, we must reject stale TLB entries.
+  if pte_is_invalid(pte_flags, ext_pte, stage) then return Err(PTW_Invalid_PTE(), ext_ptw);
+
   let pte_check = check_PTE_permission(access, priv, stage, mxr, do_sum, pte_flags,
                                        ext_pte, ext_ptw);
   match pte_check {
@@ -438,13 +440,13 @@ private function translate_TLB_miss forall 'v, is_sv_or_svx4_mode('v) . (
       match update_and_write_pte(pteAddr, pte_size, pte, access, stage, ext_ptw) {
         Ok(Some(new_pte)) => {
           // Writeback the PTE (which has new A/D bits).
-          add_to_TLB(sv_width, asid, vmid, vpn, ppn, new_pte, pteAddr, level, global, stage);
+          add_to_TLB(sv_width, asid, vmid, vpn, ppn, new_pte, pteAddr, pbmt, level, global, stage);
           Ok(ppn, pbmt, ext_ptw)
         },
         Ok(None()) => {
           // There was no change in the PTE, but it still needs to be added
           // to the TLB due to the TLB miss.
-          add_to_TLB(sv_width, asid, vmid, vpn, ppn, pte, pteAddr, level, global, stage);
+          add_to_TLB(sv_width, asid, vmid, vpn, ppn, pte, pteAddr, pbmt, level, global, stage);
           Ok(ppn, pbmt, ext_ptw)
         },
         Err(e) => Err(e, ext_ptw),
@@ -590,6 +592,20 @@ $option --const-prop-mutrec translate_g_stage
 //
 // We save all the information in ExceptionContext in order to set the appropriate
 // CSR's according to the effective privilege mode and given faulting stage.
+//
+// The trap instruction register (mtinst/htinst) is set through excinst.
+// None means it may be transformed later by transform_exception_context
+// (if configured). Some(_) is written as is, so Some(0) means do not transform.
+// TODO: refactor this to make the intention clearer by getting rid of Some/None.
+//
+// Case      Failure                                                      excinst
+// Explicit  Any stage                                                    None
+// Implicit  PTE read or A/D update (PTW_No_Access)                       Some(0)
+// Implicit  G-Stage fail of a VS-Stage PTE address (PTW_Implicit_Error)  Some(pseudoinstruction) if htval != 0, else Some(0)
+//
+// Only explicit accesses may be transformed. The pseudoinstruction is required
+// whenever htval is nonzero, see https://github.com/riscv/riscv-isa-manual/issues/3577
+// for the zero case (PTW_Implicit_Error).
 private function build_exception_context(
   gva       : virtaddr,
   gpa       : gpabits,
@@ -604,7 +620,7 @@ private function build_exception_context(
         excinfo_is_gva = false,
         excinfo  = zero_extend(bits_of(gva)),
         excinfo2 = None(),
-        excinst  = None(),
+        excinst  = if ptw_error == PTW_No_Access() then Some(zeros()) else None(),
         excinst_offset = zeros(),
         ext      = None(),
       }
@@ -638,7 +654,9 @@ private function build_exception_context(
                       then Some(if xlen == 32
                                 then if is_write then zero_extend(0x00002020) else zero_extend(0x00002000)
                                 else if is_write then zero_extend(0x00003020) else zero_extend(0x00003000))
-                      else None(),
+                      // TODO: revisit once https://github.com/riscv/riscv-isa-manual/issues/3577 is
+                      // resolved, the spec is unclear whether the pseudoinstruction is also allowed here
+                      else Some(zeros()),
             excinst_offset = zeros(),
             ext = None(),
           }
@@ -650,7 +668,7 @@ private function build_exception_context(
             excinfo_is_gva = true,
             excinfo  = zero_extend(bits_of(gva)),
             excinfo2 = Some(zeros()),
-            excinst  = None(),
+            excinst  = if ptw_error == PTW_No_Access() then Some(zeros()) else None(),
             excinst_offset = zeros(),
             ext      = None(),
           }
@@ -664,7 +682,7 @@ private function build_exception_context(
         excinfo_is_gva = true,
         excinfo  = zero_extend(bits_of(gva)),
         excinfo2 = Some(g_stage_tval2_exception_value(trap, gpa)),
-        excinst  = None(),
+        excinst  = if ptw_error == PTW_No_Access() then Some(zeros()) else None(),
         excinst_offset = zeros(),
         ext      = None(),
       }

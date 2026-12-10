@@ -20,13 +20,13 @@ void ModelImpl::remove_callback(std::shared_ptr<callbacks_if> cb) {
 }
 
 void ModelImpl::call_pre_step_callbacks(bool is_waiting) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->pre_step_callback(*this, is_waiting);
   }
 }
 
 void ModelImpl::call_post_step_callbacks(bool is_waiting) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->post_step_callback(*this, is_waiting);
   }
 }
@@ -47,115 +47,127 @@ void ModelImpl::set_reservation_invalidate_on_same_hart_store(bool invalidate_on
   m_reservation_invalidate_on_same_hart_store = invalidate_on_same_hart_store;
 }
 
-unit ModelImpl::fetch_callback(sbits opcode) {
-  for (auto c : m_callbacks) {
-    c->fetch_callback(*this, opcode);
+unit ModelImpl::fetch_callback(sbits pc, sbits opcode) {
+  for (const auto &c : m_callbacks) {
+    c->fetch_callback(*this, pc, opcode);
   }
   return UNIT;
 }
 
-unit ModelImpl::mem_write_callback(const char *type, sbits paddr, int64_t width, lbits value) {
-  for (auto c : m_callbacks) {
-    c->mem_write_callback(*this, type, paddr, width, value);
+unit ModelImpl::mem_write_callback(
+  Privilege privilege,
+  MemoryAccessType access,
+  sbits paddr,
+  int64_t width,
+  lbits value
+) {
+  for (const auto &c : m_callbacks) {
+    c->mem_write_callback(*this, privilege, access, paddr, width, value);
   }
   if (m_reservation_invalidate_on_same_hart_store && match_reservation(paddr)) {
     cancel_reservation(UNIT);
   };
   return UNIT;
 }
-unit ModelImpl::mem_read_callback(const char *type, sbits paddr, int64_t width, lbits value) {
-  for (auto c : m_callbacks) {
-    c->mem_read_callback(*this, type, paddr, width, value);
+unit ModelImpl::mem_read_callback(
+  Privilege privilege,
+  MemoryAccessType access,
+  sbits paddr,
+  int64_t width,
+  lbits value
+) {
+  for (const auto &c : m_callbacks) {
+    c->mem_read_callback(*this, privilege, access, paddr, width, value);
   }
   return UNIT;
 }
 
 unit ModelImpl::mem_exception_callback(sbits paddr, uint64_t num_of_exception) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->mem_exception_callback(*this, paddr, num_of_exception);
   }
   return UNIT;
 }
 
-unit ModelImpl::xreg_full_write_callback(const_sail_string abi_name, sbits reg, sbits value) {
-  for (auto c : m_callbacks) {
-    c->xreg_full_write_callback(*this, abi_name, reg, value);
+unit ModelImpl::xreg_write_callback(sbits reg, sbits value) {
+  for (const auto &c : m_callbacks) {
+    c->xreg_write_callback(*this, reg, value);
   }
   return UNIT;
 }
 
-unit ModelImpl::freg_write_callback(unsigned reg, sbits value) {
-  for (auto c : m_callbacks) {
+unit ModelImpl::freg_write_callback(uint64_t reg, sbits value) {
+  for (const auto &c : m_callbacks) {
     c->freg_write_callback(*this, reg, value);
   }
   return UNIT;
 }
 
-unit ModelImpl::csr_full_write_callback(const_sail_string csr_name, unsigned reg, sbits value) {
-  for (auto c : m_callbacks) {
-    c->csr_full_write_callback(*this, csr_name, reg, value);
+unit ModelImpl::csr_write_callback(uint64_t reg, sbits value) {
+  for (const auto &c : m_callbacks) {
+    c->csr_write_callback(*this, reg, value);
   }
   return UNIT;
 }
 
-unit ModelImpl::csr_full_read_callback(const_sail_string csr_name, unsigned reg, sbits value) {
-  for (auto c : m_callbacks) {
-    c->csr_full_read_callback(*this, csr_name, reg, value);
+unit ModelImpl::csr_read_callback(uint64_t reg, sbits value) {
+  for (const auto &c : m_callbacks) {
+    c->csr_read_callback(*this, reg, value);
   }
   return UNIT;
 }
 
-unit ModelImpl::vreg_write_callback(unsigned reg, lbits value) {
-  for (auto c : m_callbacks) {
+unit ModelImpl::vreg_write_callback(uint64_t reg, lbits value) {
+  for (const auto &c : m_callbacks) {
     c->vreg_write_callback(*this, reg, value);
   }
   return UNIT;
 }
 
 unit ModelImpl::pc_write_callback(sbits new_pc) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->pc_write_callback(*this, new_pc);
   }
   return UNIT;
 }
 
 unit ModelImpl::redirect_callback(sbits new_pc) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->redirect_callback(*this, new_pc);
   }
   return UNIT;
 }
 
 unit ModelImpl::trap_callback(bool is_interrupt, fbits cause) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->trap_callback(*this, is_interrupt, cause);
   }
   return UNIT;
 }
 
 unit ModelImpl::xret_callback(bool is_mret) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->xret_callback(*this, is_mret);
   }
   return UNIT;
 }
 
 unit ModelImpl::instret_callback(unit) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->instret_callback(*this);
   }
   return UNIT;
 }
 
 unit ModelImpl::trigger_match_callback(sail_int index) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->trigger_match_callback(*this, index);
   }
   return UNIT;
 }
 
 unit ModelImpl::trigger_fire_callback(sail_int index) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->trigger_fire_callback(*this, index);
   }
   return UNIT;
@@ -168,56 +180,56 @@ unit ModelImpl::ptw_start_callback(
   MemoryAccessType access_type,
   Privilege privilege
 ) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->ptw_start_callback(*this, stage, level, vpn, access_type, privilege);
   }
   return UNIT;
 }
 
 unit ModelImpl::ptw_step_callback(TranslationStage stage, int64_t level, sbits pte_addr, uint64_t pte) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->ptw_step_callback(*this, stage, level, pte_addr, pte);
   }
   return UNIT;
 }
 
 unit ModelImpl::ptw_success_callback(TranslationStage stage, int64_t level, uint64_t final_ppn) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->ptw_success_callback(*this, stage, level, final_ppn);
   }
   return UNIT;
 }
 
 unit ModelImpl::ptw_fail_callback(TranslationStage stage, int64_t level, PTW_Error error_type, sbits pte_addr) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->ptw_fail_callback(*this, stage, level, error_type, pte_addr);
   }
   return UNIT;
 }
 
 unit ModelImpl::tlb_add_callback(TLB tlb, uint64_t index) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->tlb_add_callback(*this, tlb, index);
   }
   return UNIT;
 }
 
 unit ModelImpl::tlb_flush_begin_callback(unit) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->tlb_flush_begin_callback(*this);
   }
   return UNIT;
 }
 
 unit ModelImpl::tlb_flush_callback(uint64_t index) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->tlb_flush_callback(*this, index);
   }
   return UNIT;
 }
 
 unit ModelImpl::tlb_flush_end_callback(TLB tlb) {
-  for (auto c : m_callbacks) {
+  for (const auto &c : m_callbacks) {
     c->tlb_flush_end_callback(*this, tlb);
   }
   return UNIT;
@@ -294,13 +306,13 @@ bool ModelImpl::validate_event_selectors(unit) {
           << " which does not fit in " << std::dec << selector_width << " bits." << std::endl;
       print_endline(msg.str().c_str());
     }
-    if (selectors.find(sel) != selectors.end()) {
+    if (selectors.contains(sel)) {
       valid = false;
       msg << "The selector 0x" << std::hex << sel << " for " << event_buf.str()
           << " in `platform.event_selectors` is repeated; event selectors need to be unique." << std::endl;
       print_endline(msg.str().c_str());
     }
-    if (event_map.find(event) != event_map.end()) {
+    if (event_map.contains(event)) {
       valid = false;
       msg << "The " << event_buf.str() << " in `platform.event_selectors` repeats an event; events need to be unique."
           << std::endl;
@@ -682,6 +694,24 @@ std::string ModelImpl::translation_stage_to_string(TranslationStage stage) {
   sail_string sstr = nullptr;
   CREATE(sail_string)(&sstr);
   ztranslationStage_to_str(&sstr, stage);
+  std::string str(sstr);
+  KILL(sail_string)(&sstr);
+  return str;
+}
+
+std::string ModelImpl::csr_index_to_string(uint64_t csr_index) {
+  sail_string sstr = nullptr;
+  CREATE(sail_string)(&sstr);
+  zcsr_name_map_forwards(&sstr, csr_index);
+  std::string str(sstr);
+  KILL(sail_string)(&sstr);
+  return str;
+}
+
+std::string ModelImpl::reg_index_to_abi_string(sbits reg_index) {
+  sail_string sstr = nullptr;
+  CREATE(sail_string)(&sstr);
+  zreg_name_forwards(&sstr, reg_index);
   std::string str(sstr);
   KILL(sail_string)(&sstr);
   return str;

@@ -123,7 +123,7 @@ let sys_implicit_vs_pte_access_sets_gstage_d : bool = config extensions.H.implic
 let sys_writable_hpm_counters : bits(32) = config base.writable_hpm_counters
 
 // Supervisor timecmp
-function clause currentlyEnabled(Ext_Sstc) = hartSupports(Ext_Sstc)
+function clause currentlyEnabled(Ext_Sstc) = hartSupports(Ext_Sstc) & currentlyEnabled(Ext_S)
 
 // This function allows an extension to veto a write to Misa
 // if it would violate an alignment restriction on
@@ -156,14 +156,40 @@ private function legalize_misa(m : Misa, v : xlenbits) -> Misa = {
   ]
 }
 
+// When `misa` is written, update these other CSRs as well.  This is
+// for efficiency; the alternative is to legalize these CSRs against
+// the latest `misa` whenever they are read, which is particularly
+// inefficient since `mstatus` and the interrupt registers are
+// read very often.
+val update_mstatus_for_misa : unit -> unit
+val update_menvcfg_for_misa : unit -> unit
+val update_mseccfg_for_misa : unit -> unit
+val update_mideleg_for_misa : unit -> unit
+val update_medeleg_for_misa : unit -> unit
+val update_mie_for_misa     : unit -> unit
+val update_mip_for_misa     : unit -> unit
+
+function update_csrs_for_misa() -> unit = {
+  // Though CSR Field Modulation provides flexibility, these updates
+  // are in the order of dependencies (e.g. `mip` depends on `menvcfg`).
+  update_mstatus_for_misa();
+  update_menvcfg_for_misa();
+  update_mseccfg_for_misa();
+  update_mideleg_for_misa();
+  update_medeleg_for_misa();
+  update_mie_for_misa();
+  update_mip_for_misa();
+}
+
 mapping clause csr_name_map = 0x301  <-> "misa"
 function clause is_CSR_accessible(0x301, _, _) = true // misa
 function clause read_CSR(0x301) = if plat_implements_misa then misa.bits else zeros()
-function clause write_CSR(0x301, value) = { misa = legalize_misa(misa, value); Ok(misa.bits) }
+function clause write_CSR(0x301, value) = {
+  misa = legalize_misa(misa, value);
+  update_csrs_for_misa();
+  Ok(misa.bits)
+}
 
-// Are supervisor/user mode currently enabled? Although
-// unlikely and not currently supported by the model,
-// you are technically allowed to have writable misa[U/S].
 function clause currentlyEnabled(Ext_U) = hartSupports(Ext_U) & misa[U] == 0b1 & currentlyEnabled(Ext_Zicsr)
 function clause currentlyEnabled(Ext_S) = hartSupports(Ext_S) & misa[S] == 0b1 & currentlyEnabled(Ext_Zicsr)
 function clause currentlyEnabled(Ext_H) =
@@ -273,13 +299,18 @@ private function legalize_mstatus(o : Mstatus, v : bits(64)) -> Mstatus = {
     SPELP = if hartSupports(Ext_Zicfilp) & currentlyEnabled(Ext_S) then v[SPELP] else 0b0,
     TSR = if currentlyEnabled(Ext_S) then v[TSR] else 0b0,
     TW = if currentlyEnabled(Ext_U) then v[TW] else 0b0,
-    TVM = if currentlyEnabled(Ext_S) then v[TVM] else 0b0,
-    MXR = if currentlyEnabled(Ext_S) then v[MXR] else 0b0,
+    TVM = if virtual_memory_supported() then v[TVM] else 0b0,
+    MXR = if virtual_memory_supported() then v[MXR] else 0b0,
     SUM = if virtual_memory_supported() then v[SUM] else 0b0,
     MPRV = if currentlyEnabled(Ext_U) then v[MPRV] else 0b0,
 
     // We don't have any extension context yet.
     XS = extStatus_map(Off),
+
+    // TODO: handle dynamically changing misa.{S,F,V}.  When doing
+    // this, consider factoring out the common bits of
+    // `legalize_mstatus()` and `update_mstatus_for_misa()`.
+    //
     // Validate FS and VS against their allowed set.
     FS = legalize_extStatus(plat_mstatus_legal_fs, v[FS]),
     VS = legalize_extStatus(plat_mstatus_legal_vs, v[VS]),
@@ -325,11 +356,55 @@ mapping clause csr_name_map = 0x310  <-> "mstatush"
 function clause is_CSR_accessible(0x300, _, _) = true // mstatus
 function clause is_CSR_accessible(0x310, _, _) = mstatush_is_defined & xlen == 32 // mstatush
 
-// menvcfg[DTE] can be cleared while mstatus[SDT] is set, so the zeroing
-// cannot be left to legalize_mstatus. Any read of mstatus must go through
-// this function instead of using mstatus.bits directly
+// If `menvcfg[DTE]` is cleared while `mstatus[SDT]` is set,
+// `mstatus[SDT]` should read as 0.  Any read of the full `mstatus` CSR
+// must go through this function instead of using `mstatus.bits`
+// directly.
 function read_mstatus() -> Mstatus =
   [mstatus with SDT = if currentlyEnabled(Ext_Ssdbltrp) then mstatus[SDT] else 0b0]
+
+// Clearing `misa[{U,S,H}]` can affect `mstatus[{MPP,MPV}]` and other
+// fields, so this function should be called after a write to `misa`.
+// This effectively legalizes `mstatus` on a `misa` write.  An
+// alternative is to always legalize `mstatus` when it is read, but
+// that causes a significant performance regression as `mstatus` is
+// read for every memory access and for interrupt dispatch between
+// every instruction.  This splits the difference: writes to `misa`
+// legalize `mstatus` for the new `misa`, but changes to `menvcfg[DTE]`
+// are legalized for `mstatus` when it is read (to avoid having to
+// update `mstatus` when `menvcfg` is written).
+function update_mstatus_for_misa() -> unit = {
+  let mxl = architecture_bits(if xlen == 32 then RV32 else RV64);
+
+  mstatus = [mstatus with
+    MPV   = if currentlyEnabled(Ext_H)    then mstatus[MPV] else 0b0,
+    GVA   = if currentlyEnabled(Ext_H)    then mstatus[GVA] else 0b0,
+
+    SXL   = if xlen != 32 & currentlyEnabled(Ext_S) then mxl else zeros(),
+    UXL   = if xlen != 32 & currentlyEnabled(Ext_U) then mxl else zeros(),
+
+    SPELP = if hartSupports(Ext_Zicfilp) & currentlyEnabled(Ext_S) then mstatus[SPELP] else 0b0,
+    TSR   = if currentlyEnabled(Ext_S)    then mstatus[TSR] else 0b0,
+    TW    = if currentlyEnabled(Ext_U)    then mstatus[TW] else 0b0,
+    TVM   = if virtual_memory_supported() then mstatus[TVM] else 0b0,
+    MXR   = if virtual_memory_supported() then mstatus[MXR] else 0b0,
+    SUM   = if virtual_memory_supported() then mstatus[SUM] else 0b0,
+    MPRV  = if currentlyEnabled(Ext_U)    then mstatus[MPRV] else 0b0,
+
+    // If misa.S is cleared while MPP == 01 (i.e. S) and misa.U == 1,
+    // this will make MPP read as 00 (i.e. U).  The reasoning here is
+    // the following line of the spec:
+    //   "Setting xPP to the least-privileged supported mode on an
+    //   xRET helps identify software bugs in the management of the
+    //   two-level privilege-mode stack."
+    MPP   = if have_nominal_privLevel(mstatus[MPP]) then mstatus[MPP] else privLevel_to_bits(lowest_supported_privLevel()),
+    SPP   = if currentlyEnabled(Ext_S)    then mstatus[SPP] else 0b0,
+    SPIE  = if currentlyEnabled(Ext_S)    then mstatus[SPIE] else 0b0,
+    SIE   = if currentlyEnabled(Ext_S)    then mstatus[SIE] else 0b0,
+  ];
+
+  long_csr_write_callback(csr_name_map("mstatus"), csr_name_map("mstatush"), read_mstatus().bits);
+}
 
 function clause read_CSR(0x300) = read_mstatus().bits[xlen - 1 .. 0]
 function clause read_CSR(0x310 if xlen == 32) = read_mstatus().bits[63 .. 32]
@@ -418,6 +493,14 @@ private function legalize_mseccfg(o : Seccfg, v : bits(64)) -> Seccfg = {
 
 register mseccfg : Seccfg = legalize_mseccfg(Mk_Seccfg(zeros()), zeros())
 
+function update_mseccfg_for_misa() -> unit = {
+  mseccfg = legalize_mseccfg(mseccfg, mseccfg.bits);
+  let csr_reg = csr_name_map("mseccfg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    long_csr_write_callback(csr_reg, csr_name_map("mseccfgh"), mseccfg.bits);
+  }
+}
+
 mapping clause csr_name_map = 0x747  <-> "mseccfg"
 mapping clause csr_name_map = 0x757  <-> "mseccfgh"
 
@@ -450,6 +533,8 @@ bitfield MEnvcfg : bits(64) = {
   PBMTE  : 62,
   // Svadu
   ADUE   : 61,
+  // Smcdeleg
+  CDE    : 60,
   // Double Trap
   DTE    : 59,
   // Pointer Masking Extension
@@ -503,14 +588,22 @@ bitfield HEnvcfg : bits(64) = {
   FIOM  : 0,
 }
 
-private function legalize_xenvcfg_cbie(old_cbie : bits(2), new_cbie : bits(2)) -> bits(2) = {
-  if new_cbie != 0b10 then {
-    new_cbie
-  } else match xenvcfg_cbie_reserved_behavior {
-      Xenvcfg_Fatal => reserved_behavior("xenvcfg.CBIE = 0b10"),
-      Xenvcfg_ClearPermissions => 0b00,
-      Xenvcfg_Ignore => old_cbie,
-    }
+function cbie_is_legal(legal : AllowedCBIE, cbie : bits(2)) -> bool = match legal {
+  CBIE_None               => cbie == 0b00,
+  CBIE_AllowFlush         => cbie == 0b00 | cbie == 0b01,
+  CBIE_AllowInval         => cbie == 0b00 | cbie == 0b11,
+  CBIE_AllowFlushAndInval => cbie == 0b00 | cbie == 0b01 | cbie == 0b11,
+}
+
+private function legalize_xenvcfg_cbie(legal : AllowedCBIE, old_cbie : bits(2), new_cbie : bits(2)) -> bits(2) = {
+  if new_cbie == 0b10
+  then match xenvcfg_cbie_reserved_behavior {
+    Xenvcfg_Fatal => reserved_behavior("xenvcfg.CBIE = 0b10"),
+    Xenvcfg_ClearPermissions => 0b00,
+    Xenvcfg_Ignore => old_cbie,
+  }
+  else if cbie_is_legal(legal, new_cbie) then new_cbie
+  else old_cbie
 }
 
 private function legalize_menvcfg(o : MEnvcfg, v : bits(64)) -> MEnvcfg = {
@@ -521,11 +614,12 @@ private function legalize_menvcfg(o : MEnvcfg, v : bits(64)) -> MEnvcfg = {
     SSE  = if hartSupports(Ext_Zicfiss) then v[SSE] else 0b0,
     CBZE = if currentlyEnabled(Ext_Zicboz) then v[CBZE] else 0b0,
     CBCFE = if currentlyEnabled(Ext_Zicbom) then v[CBCFE] else 0b0,
-    CBIE = if currentlyEnabled(Ext_Zicbom) then legalize_xenvcfg_cbie(o[CBIE], v[CBIE]) else 0b00,
+    CBIE = if currentlyEnabled(Ext_Zicbom) then legalize_xenvcfg_cbie(menvcfg_legal_cbie, o[CBIE], v[CBIE]) else 0b00,
     STCE = if currentlyEnabled(Ext_Sstc) then v[STCE] else 0b0,
     PMM = if currentlyEnabled(Ext_Smnpm) & is_supported_pmm(PM_SMNPM, pmm_mode(v[PMM])) then v[PMM] else o[PMM],
     DTE = if hartSupports(Ext_Ssdbltrp) then v[DTE] else 0b0,
     ADUE = if currentlyEnabled(Ext_Svadu) then v[ADUE] else 0b0,
+    CDE = if currentlyEnabled(Ext_Smcdeleg) then v[CDE] else 0b0,
     PBMTE = if currentlyEnabled(Ext_Svpbmt) then v[PBMTE] else 0b0,
     // Other extensions are not implemented yet so all other fields are read only zero.
   ]
@@ -545,7 +639,7 @@ private function legalize_senvcfg(o : SEnvcfg, v : bits(64)) -> SEnvcfg = {
     SSE = if hartSupports(Ext_Zicfiss) then v[SSE] else 0b0,
     CBZE = if currentlyEnabled(Ext_Zicboz) then v[CBZE] else 0b0,
     CBCFE = if currentlyEnabled(Ext_Zicbom) then v[CBCFE] else 0b0,
-    CBIE = if currentlyEnabled(Ext_Zicbom) then legalize_xenvcfg_cbie(o[CBIE], v[CBIE]) else 0b00,
+    CBIE = if currentlyEnabled(Ext_Zicbom) then legalize_xenvcfg_cbie(senvcfg_legal_cbie, o[CBIE], v[CBIE]) else 0b00,
     PMM = if currentlyEnabled(Ext_Ssnpm) & is_supported_pmm(PM_SSNPM, pmm_mode(v[PMM])) then v[PMM] else o[PMM],
     UKTE = if currentlyEnabled(Ext_Svukte) then v[UKTE] else 0b0,
     // Other extensions are not implemented yet so all other fields are read only zero.
@@ -554,6 +648,14 @@ private function legalize_senvcfg(o : SEnvcfg, v : bits(64)) -> SEnvcfg = {
 
 // Initialised to legal values in case some bits are hard-coded to 1.
 register menvcfg : MEnvcfg = legalize_menvcfg(Mk_MEnvcfg(zeros()), zeros())
+
+function update_menvcfg_for_misa() -> unit = {
+  menvcfg = legalize_menvcfg(menvcfg, menvcfg.bits);
+  let csr_reg = csr_name_map("menvcfg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    long_csr_write_callback(csr_reg, csr_name_map("menvcfgh"), menvcfg.bits);
+  }
+}
 
 private function legalize_henvcfg(h : HEnvcfg, v : bits(64)) -> HEnvcfg = {
   let v = Mk_HEnvcfg(v);
@@ -565,7 +667,7 @@ private function legalize_henvcfg(h : HEnvcfg, v : bits(64)) -> HEnvcfg = {
     PMM  = if currentlyEnabled(Ext_Ssnpm) & is_supported_pmm(PM_SSNPM, pmm_mode(v[PMM])) then v[PMM] else h[PMM],
     CBZE  = if currentlyEnabled(Ext_Zicboz) then v[CBZE]  else 0b0,
     CBCFE = if currentlyEnabled(Ext_Zicbom) then v[CBCFE] else 0b0,
-    CBIE  = if currentlyEnabled(Ext_Zicbom) then legalize_xenvcfg_cbie(h[CBIE], v[CBIE]) else 0b00,
+    CBIE  = if currentlyEnabled(Ext_Zicbom) then legalize_xenvcfg_cbie(henvcfg_legal_cbie, h[CBIE], v[CBIE]) else 0b00,
     SSE   = if currentlyEnabled(Ext_Zicfiss) & menvcfg[SSE] == 0b1 then v[SSE] else 0b0,
     LPE   = if hartSupports(Ext_Zicfilp) then v[LPE]  else 0b0,
     FIOM  = if sys_enable_writable_fiom  then v[FIOM] else 0b0,
@@ -617,6 +719,14 @@ function clause read_CSR(0x10A) = read_senvcfg().bits[xlen - 1 .. 0]
 function clause read_CSR(0x60A) = read_henvcfg().bits[xlen - 1 .. 0]
 function clause read_CSR(0x61A if xlen == 32) = read_henvcfg().bits[63 .. 32]
 
+// Writing `menvcfg` affects how bits of multiple other CSRs are read,
+// e.g. `{m,s,vs}status.SDT`, `henvcfg.{DTE, STCE}`, `{h,s}envcfg.{SSE}`.
+//
+// This is handled as follows: `{h,s}envcfg` are read using `read_*()`
+// read accessors, `sstatus` is always dynamically constructed from
+// `mstatus`. `vsstatus` is legalized for CSR reads and reads of
+// `vsstatus.SDT` are always guarded by `read_henvcfg[DTE]`.
+// `read_mstatus()` is used to access the bits of `mstatus`.
 function clause write_CSR((0x30A, value) if xlen == 32) = { menvcfg = legalize_menvcfg(menvcfg, menvcfg.bits[63 .. 32] @ value); Ok(menvcfg.bits[31 .. 0]) }
 function clause write_CSR((0x30A, value) if xlen == 64) = { menvcfg = legalize_menvcfg(menvcfg, value); Ok(menvcfg.bits) }
 function clause write_CSR((0x31A, value) if xlen == 32) = { menvcfg = legalize_menvcfg(menvcfg, value @ menvcfg.bits[31 .. 0]); Ok(menvcfg.bits[63 .. 32]) }
@@ -865,6 +975,17 @@ mapping clause csr_name_map = 0x320  <-> "mcountinhibit"
 function clause is_CSR_accessible(0x320, _, _) = plat_have_mcountinhibit // mcountinhibit
 function clause read_CSR(0x320) = zero_extend(mcountinhibit.bits)
 function clause write_CSR(0x320, value) = { mcountinhibit = legalize_mcountinhibit(mcountinhibit, value); Ok(zero_extend(mcountinhibit.bits)) }
+
+// scountinhibit, masked alias of mcountinhibit for delegated counters
+mapping clause csr_name_map = 0x120  <-> "scountinhibit"
+function clause is_CSR_accessible(0x120, priv, _) =
+  currentlyEnabled(Ext_Ssccfg) & menvcfg[CDE] == 0b1 & priv != VirtualSupervisor
+function clause read_CSR(0x120) = zero_extend(mcountinhibit.bits & mcounteren.bits)
+function clause write_CSR(0x120, value) = {
+  let mask = mcounteren.bits;
+  mcountinhibit = legalize_mcountinhibit(mcountinhibit, zero_extend((mcountinhibit.bits & ~(mask)) | (value[31 .. 0] & mask)));
+  Ok(zero_extend(mcountinhibit.bits & mask))
+}
 
 register mcycle : bits(64)
 

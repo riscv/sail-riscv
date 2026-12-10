@@ -1,7 +1,4 @@
-# Allow downloads to be turned off (in particular, for targets that don't need it).
-option(DOWNLOAD_JSONCONS "Download jsoncons" ON)
-
-if (NOT DOWNLOAD_JSONCONS)
+if (NOT DOWNLOAD_CPP_DEPENDENCIES)
   return()
 endif()
 
@@ -12,8 +9,8 @@ set(JSONCONS_BUILD_TESTS OFF)
 
 FetchContent_Declare(
   jsoncons
-  URL https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.8.1.tar.gz
-  URL_HASH SHA3_256=c1f7957049ce756005ce67917ce8b6f09c0cf56e630664edeb272365229baada
+  URL https://github.com/danielaparker/jsoncons/archive/refs/tags/v1.10.0.tar.gz
+  URL_HASH SHA3_256=4c969cc48151906b368f2c4076df1c425631d6a0746b12f8441bf5389484b835
 )
 
 FetchContent_MakeAvailable(jsoncons)

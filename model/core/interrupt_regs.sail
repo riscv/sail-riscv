@@ -234,6 +234,9 @@ enum XipReadType = {
 function read_mip(read_type : XipReadType) -> Minterrupts =
   match read_type {
     IncludePlatformInterrupts => {
+      // TODO: currently, `misa.{S,H}` checks are done within the
+      // external interrupt controllers.  Those checks need to be
+      // moved to within the hart.
       let platform_interrupts =
         supported_interrupts_mask([external_interrupts_pending(hgeie) with
           SSI = if currentlyEnabled(Ext_S) then supervisor_software_interrupt_pending() else 0b0,
@@ -299,12 +302,40 @@ function update_mip() -> unit = {
   mip = supported_interrupts_mask(new_mip);
 
   if old_mip != mip.bits then {
-    csr_write_callback("mip", read_mip(IncludePlatformInterrupts).bits);
+    csr_write_callback(csr_name_map("mip"), read_mip(IncludePlatformInterrupts).bits);
   }
 }
 
 function write_mip(value : xlenbits) -> unit = {
   mip = legalize_mip(mip, value);
+}
+
+// When `misa` is written, these functions legalize the corresponding CSR values.
+
+function update_mip_for_misa() = {
+  mip = legalize_mip(mip, mip.bits);
+  csr_write_callback(csr_name_map("mip"), mip.bits);
+}
+
+function update_mie_for_misa() = {
+  mie = legalize_mie(mie, mie.bits);
+  csr_write_callback(csr_name_map("mie"), mie.bits);
+}
+
+function update_mideleg_for_misa() = {
+  mideleg = legalize_mideleg(mideleg, mideleg.bits);
+  let csr_reg = csr_name_map("mideleg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    csr_write_callback(csr_reg, mideleg.bits);
+  }
+}
+
+function update_medeleg_for_misa() = {
+  medeleg = legalize_medeleg(medeleg, medeleg.bits);
+  let csr_reg = csr_name_map("medeleg");
+  if is_CSR_accessible(csr_reg, Machine, CSRWrite) then {
+    long_csr_write_callback(csr_reg, csr_name_map("medelegh"), medeleg.bits);
+  }
 }
 
 function clause read_CSR(0x304) = mie.bits
@@ -325,7 +356,7 @@ function clause write_CSR(0x303, value) = { mideleg = legalize_mideleg(mideleg, 
 function reset_mideleg() -> unit = {
   if hartSupports(Ext_S) then {
     mideleg = legalize_mideleg(mideleg, mideleg.bits);
-    csr_write_callback("mideleg", mideleg.bits);
+    csr_write_callback(csr_name_map("mideleg"), mideleg.bits);
   }
 }
 
@@ -425,7 +456,7 @@ private function legalize_hideleg(m : Minterrupts, v : xlenbits) -> Minterrupts 
     VSEI  = v[VSEI],
     VSTI  = v[VSTI],
     VSSI  = v[VSSI],
-    LCOFI = if currentlyEnabled(Ext_Shlcofideleg) then v[LCOFI] else 0b0,
+    LCOFI = if currentlyEnabled(Ext_Shlcofideleg) & mideleg[LCOFI] == 0b1 then v[LCOFI] else 0b0,
   ]
 }
 
@@ -442,7 +473,7 @@ function clause is_CSR_accessible(0x603, _, _) = currentlyEnabled(Ext_H) // hide
 
 function clause read_CSR(0x602) = hedeleg.bits[xlen - 1 .. 0]
 function clause read_CSR(0x612 if xlen == 32) = hedeleg.bits[63 .. 32]
-function clause read_CSR(0x603) = hideleg.bits[xlen - 1 .. 0]
+function clause read_CSR(0x603) = hideleg.bits[xlen - 1 .. 0] & mideleg.bits
 
 function clause write_CSR((0x602, value) if xlen == 64) = { hedeleg = legalize_hedeleg(hedeleg, value); Ok(hedeleg.bits) }
 function clause write_CSR((0x602, value) if xlen == 32) = { hedeleg = legalize_hedeleg(hedeleg, hedeleg.bits[63 .. 32] @ value); Ok(hedeleg.bits[31 .. 0]) }
@@ -535,7 +566,7 @@ private function legalize_sip(m : Minterrupts, d : Minterrupts, v : xlenbits) ->
 private function legalize_vsip(m : Minterrupts, d : Minterrupts, v : xlenbits) -> Minterrupts = {
   let v = Mk_Minterrupts(v);
   supported_interrupts_mask([m with
-    VSSI  = v[SSI] & d[VSSI],
+    VSSI  = if d[VSSI] == 0b1 then v[SSI] else m[VSSI],
     LCOFI = if d[LCOFI] == 0b1 then lift_sip(m, mideleg, Mk_Sinterrupts(v.bits))[LCOFI] else m[LCOFI],
   ])
 }
@@ -579,9 +610,9 @@ private function legalize_sie(m : Minterrupts, d : Minterrupts, v : xlenbits) ->
 private function legalize_vsie(m : Minterrupts, d : Minterrupts, v : xlenbits) -> Minterrupts = {
   let v = Mk_Minterrupts(v);
   supported_interrupts_mask([m with
-    VSEI  = v[SEI] & d[VSEI],
-    VSTI  = v[STI] & d[VSTI],
-    VSSI  = v[SSI] & d[VSSI],
+    VSEI  = if d[VSEI] == 0b1 then v[SEI] else m[VSEI],
+    VSTI  = if d[VSTI] == 0b1 then v[STI] else m[VSTI],
+    VSSI  = if d[VSSI] == 0b1 then v[SSI] else m[VSSI],
     LCOFI = if d[LCOFI] == 0b1 then lift_sie(m, mideleg, Mk_Sinterrupts(v.bits))[LCOFI] else m[LCOFI],
   ])
 }

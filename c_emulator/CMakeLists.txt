@@ -43,6 +43,7 @@ add_library(riscv_model
     symbol_table.cpp
     symbol_table.h
     sail_riscv_version.h
+    sail_lbits_mpz.h
     "${CMAKE_CURRENT_BINARY_DIR}/config_schema.h"
     "${CMAKE_CURRENT_BINARY_DIR}/sail_riscv_version.cpp"
     "${CMAKE_BINARY_DIR}/sail_riscv_model.cpp"
@@ -62,6 +63,13 @@ target_include_directories(riscv_model
         # So `config_utils.cpp` can find `config_schema.h`
         "${CMAKE_CURRENT_BINARY_DIR}"
 )
+
+# Release builds
+if (BUILD_RELEASE)
+    target_compile_definitions(riscv_model
+        PRIVATE "BUILD_RELEASE"
+    )
+endif()
 
 target_link_libraries(riscv_model
     PUBLIC elfio softfloat sail_runtime jsoncons default_config

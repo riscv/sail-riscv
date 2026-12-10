@@ -58,12 +58,17 @@ function clause execute VLSEGTYPE(nf, vm, rs1, width, vd) = {
   let LMUL_pow = get_lmul_pow();
   let EMUL_pow = EEW_pow - SEW_pow + LMUL_pow;
 
+  // Check for illegal load/invalid register group before the assert so a reserved EMUL causes an illegal
+  // instruction rather than an assertion failure.
+  if illegal_load(vd, vm, nf, EEW, EMUL_pow) | not(valid_reg_group(vd, EMUL_pow))
+  then return Illegal_Instruction();
+
   assert(-3 <= EMUL_pow & EMUL_pow <= 3);
 
   let num_elem = get_num_elem(EMUL_pow, EEW); // # of element of each register group
   assert(num_elem > 0);
 
-  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow) | illegal_load(vd, vm, nf, EEW, EMUL_pow) | not(valid_reg_group(vd, EMUL_pow))
+  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow)
   then return Illegal_Instruction();
 
   let EMUL_reg = 2 ^ max(EMUL_pow, 0);
@@ -115,12 +120,17 @@ function clause execute VLSEGFFTYPE(nf, vm, rs1, width, vd) = {
   let LMUL_pow = get_lmul_pow();
   let EMUL_pow = EEW_pow - SEW_pow + LMUL_pow;
 
+  // Check for illegal load/invalid register group before the assert so a reserved EMUL causes an illegal
+  // instruction rather than an assertion failure.
+  if illegal_load(vd, vm, nf, EEW, EMUL_pow) | not(valid_reg_group(vd, EMUL_pow))
+  then return Illegal_Instruction();
+
   assert(-3 <= EMUL_pow & EMUL_pow <= 3);
 
   let num_elem = get_num_elem(EMUL_pow, EEW);
   assert(num_elem > 0);
 
-  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow) | illegal_load(vd, vm, nf, EEW, EMUL_pow) | not(valid_reg_group(vd, EMUL_pow))
+  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow)
   then return Illegal_Instruction();
 
   let EMUL_reg = 2 ^ max(EMUL_pow, 0);
@@ -152,7 +162,7 @@ function clause execute VLSEGFFTYPE(nf, vm, rs1, width, vd) = {
             Err(e)   => if i == 0 then return e
                         else {
                           vl = to_bits(i);
-                          csr_write_callback("vl", zero_extend(vl));
+                          csr_write_callback(csr_name_map("vl"), zero_extend(vl));
                           trimmed = true
                         },
           }
@@ -198,15 +208,19 @@ function clause execute VSSEGTYPE(nf, vm, rs1, width, vs3) = {
   let LMUL_pow = get_lmul_pow();
   let EMUL_pow = EEW_pow - SEW_pow + LMUL_pow;
 
+  // Check for illegal store/invalid register group before the assert so a reserved EMUL causes an illegal
+  // instruction rather than an assertion failure.
+  if illegal_store(vs3, nf, EEW, EMUL_pow) |
+     not(valid_reg_group(vs3, EMUL_pow))   |
+     not(valid_vm_src_overlap(vm, vs3, EEW))
+  then return Illegal_Instruction();
+
   assert(-3 <= EMUL_pow & EMUL_pow <= 3);
 
   let num_elem = get_num_elem(EMUL_pow, EEW);
   assert(num_elem > 0);
 
-  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow) |
-     illegal_store(vs3, nf, EEW, EMUL_pow) |
-     not(valid_reg_group(vs3, EMUL_pow)) |
-     not(valid_vm_src_overlap(vm, vs3, EEW))
+  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow)
   then return Illegal_Instruction();
 
   let EMUL_reg = 2 ^ max(EMUL_pow, 0);
@@ -255,12 +269,17 @@ function clause execute VLSSEGTYPE(nf, vm, rs2, rs1, width, vd) = {
   let LMUL_pow = get_lmul_pow();
   let EMUL_pow = EEW_pow - SEW_pow + LMUL_pow;
 
+  // Check for illegal load/invalid register group before the assert so a reserved EMUL causes an illegal
+  // instruction rather than an assertion failure.
+  if illegal_load(vd, vm, nf, EEW, EMUL_pow) | not(valid_reg_group(vd, EMUL_pow))
+  then return Illegal_Instruction();
+
   assert(-3 <= EMUL_pow & EMUL_pow <= 3);
 
   let num_elem = get_num_elem(EMUL_pow, EEW);
   assert(num_elem > 0);
 
-  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow) | illegal_load(vd, vm, nf, EEW, EMUL_pow) | not(valid_reg_group(vd, EMUL_pow))
+  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow)
   then return Illegal_Instruction();
 
   let EMUL_reg = 2 ^ max(EMUL_pow, 0);
@@ -313,15 +332,19 @@ function clause execute VSSSEGTYPE(nf, vm, rs2, rs1, width, vs3) = {
   let LMUL_pow = get_lmul_pow();
   let EMUL_pow = EEW_pow - SEW_pow + LMUL_pow;
 
+  // Check for illegal store/invalid register group before the assert so a reserved EMUL causes an illegal
+  // instruction rather than an assertion failure.
+  if illegal_store(vs3, nf, EEW, EMUL_pow) |
+     not(valid_reg_group(vs3, EMUL_pow))   |
+     not(valid_vm_src_overlap(vm, vs3, EEW))
+  then return Illegal_Instruction();
+
   assert(-3 <= EMUL_pow & EMUL_pow <= 3);
 
   let num_elem = get_num_elem(EMUL_pow, EEW);
   assert(num_elem > 0);
 
-  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow) |
-     illegal_store(vs3, nf, EEW, EMUL_pow) |
-     not(valid_reg_group(vs3, EMUL_pow)) |
-     not(valid_vm_src_overlap(vm, vs3, EEW))
+  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow)
   then return Illegal_Instruction();
 
   let EMUL_reg = 2 ^ max(EMUL_pow, 0);

@@ -171,6 +171,20 @@ let plat_hpmevent_width_bits = sizeof(plat_hpmevent_width_bits)
 // generated during a write to its corresponding `mhpmevent` CSR.
 let plat_hpmcounter_increments_in_self_hpmevent_write : bool = config base.hpmcounter_increments_in_self_hpmevent_write
 
+// Legal values for the WARL `CBIE` field of `menvcfg`, `senvcfg` and
+// `henvcfg`.  This is an enumeration to avoid lists: 0b00 is always legal,
+// and each case states which of the other encodings are also supported.
+enum AllowedCBIE = {
+  CBIE_None,               // Only 0b00, i.e. `CBO.INVAL` raises an illegal-instruction exception.
+  CBIE_AllowFlush,         // 0b00 and 0b01, i.e. `CBO.INVAL` can perform exec.flush.
+  CBIE_AllowInval,         // 0b00 and 0b11, i.e. `CBO.INVAL` can perform exec.inval.
+  CBIE_AllowFlushAndInval, // 0b00, 0b01 and 0b11, i.e. `CBO.INVAL` can perform either.
+}
+
+let menvcfg_legal_cbie : AllowedCBIE = config base.envcfg.menvcfg_legal_cbie
+let senvcfg_legal_cbie : AllowedCBIE = config base.envcfg.senvcfg_legal_cbie
+let henvcfg_legal_cbie : AllowedCBIE = config base.envcfg.henvcfg_legal_cbie
+
 // Location of clock-interface, which should match with the spec in the DTB
 let plat_have_clint : bool = config platform.clint.supported
 let plat_clint_base : physaddrbits = to_bits_checked(config platform.clint.base : int)
@@ -231,25 +245,29 @@ function mtval_is_readonly_zero() -> bool =
       software_check_exception_writes_xtval | hardware_error_exception_writes_xtval | reserved_exceptions_write_xtval)
 
 // Sdtrig configuration
-let sdtrig_has_icount    : bool = config extensions.Sdtrig.icount.supported
-let sdtrig_has_etrigger  : bool = config extensions.Sdtrig.etrigger.supported
-let sdtrig_has_itrigger  : bool = config extensions.Sdtrig.itrigger.supported
-let sdtrig_has_mcontrol6 : bool = config extensions.Sdtrig.mcontrol6.supported
 
-type sdtrig_mcontrol6_maskmax : Int = config extensions.Sdtrig.mcontrol6.maskmax6
-constraint 0 < sdtrig_mcontrol6_maskmax < xlen
-let sdtrig_mcontrol6_maskmax = sizeof(sdtrig_mcontrol6_maskmax)
 let sdtrig_max_chain_limit : nat = config extensions.Sdtrig.mcontrol6.max_chain_length
 
 // Sdtrig context CSRs
 let sdtrig_has_mcontext : bool = config extensions.Sdtrig.mcontext.supported
 let sdtrig_has_hcontext : bool = config extensions.Sdtrig.hcontext.supported
 let sdtrig_has_scontext : bool = config extensions.Sdtrig.scontext.supported
+let sdtrig_has_textra   : bool = config extensions.Sdtrig.textra.supported
+
+// The maximum number of triggers that can be configured.  This is
+// primarily used to restrict the representation of indices in the
+// configuration to small integers, as opposed to using natural
+// numbers.  If you are changing this value, please also update
+// the comment in `config.json.in` specifying the maximum value
+// for `extensions.Sdtrig.num_triggers`.
+type max_num_triggers : Int = 128
+let max_num_triggers = sizeof(max_num_triggers)
+type config_trigger_index = range(0, max_num_triggers - 1)
 
 type num_triggers : Int = config extensions.Sdtrig.num_triggers
 // The number of bits to index the triggers needs to fit into `tselect`,
 // but for practical reasons is constrained to be much smaller.
-constraint 0 <= num_triggers <= 16
+constraint 0 <= num_triggers <= max_num_triggers
 let num_triggers = sizeof(num_triggers)
 
 enum Sdtrig_breakpoint_reentrancy = {

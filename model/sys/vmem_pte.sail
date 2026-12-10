@@ -121,9 +121,10 @@ private function pte_is_invalid(pte_flags : PTE_Flags, pte_ext : PTE_Ext, stage 
 // Check access permissions in PTE
 
 union pte_check_failure = {
-  PTE_No_Permission : unit,
-  PTE_No_Access     : unit,
-  PTE_Ext_Failure   : ext_ptw_fail
+  PTE_No_Permission  : unit,
+  PTE_No_Access      : unit,
+  PTE_SSMP_Violation : unit,
+  PTE_Ext_Failure    : ext_ptw_fail
 }
 
 // For (non-standard) extensions: this function gets the extension-available bits
@@ -196,8 +197,12 @@ private function check_PTE_permission(
       Load(Data)               => true,
       Load(Vector)             => true,
       Load(ShadowStack)        => true,
-      LoadExecute(Data)        => true,
       LoadReserved(_, _, Data) => true,
+      // HLVX.* instructions require execute (`X`) permission, which
+      // is absent on shadow stack pages.  Since these instructions
+      // only load from memory, Shadow Stack Protection rules allow
+      // this access for Step 7, but see the `X` permission check below.
+      LoadExecute(Data)        => true,
 
       // "Memory mapped as an SS page cannot be written to by instructions other
       // than SSAMOSWAP.W/D, SSPUSH, and C.SSPUSH."
@@ -219,12 +224,19 @@ private function check_PTE_permission(
       Atomic(_, _, _, rp, wp)        => internal_error(__FILE__, __LINE__, "Invalid payloads (" ^ mem_payload_name(rp) ^ ", " ^ mem_payload_name(wp) ^ ") for Atomic."),
 
     };
-    if not(shadow_stack_ok) then return PTE_Check_Failure((), PTE_No_Access());
-    // On a shadow stack page the rules above fully decide the access. The R, W
-    // and X bits do not apply because the encoding is R=0 W=1 X=0, so grant the
-    // access here rather than falling through to the normal permission check,
-    // which would reject any load or atomic because the page is not readable.
-    return PTE_Check_Success(());
+    if not(shadow_stack_ok) then return PTE_Check_Failure((), PTE_SSMP_Violation());
+
+    match access {
+      // The `X` check for `HLVX.*` instructions was deferred above.
+      // This is part of the permission checks of Step 8, but hoisted
+      // here to apply to shadow-stack pages.
+      LoadExecute(Data) => return PTE_Check_Failure((), PTE_No_Permission()),
+      // On a shadow stack page the rules above fully decide the access. The R, W
+      // and X bits do not apply because the encoding is R=0 W=1 X=0, so grant the
+      // access here rather than falling through to the normal permission check,
+      // which would reject any load or atomic because the page is not readable.
+      _                 => return PTE_Check_Success(()),
+    }
   } else if is_shadow_stack_access(access) then {
     // "Should a shadow stack instruction access a page that is not designated
     // as a shadow stack page and is not marked as read-only (pte.xwr=001), a
@@ -232,7 +244,7 @@ private function check_PTE_permission(
     // being accessed by a shadow stack instruction is a read-only page, a
     // store/AMO page-fault exception will be triggered."
     let is_read_only = pte_R & not(pte_W) & not(pte_X);
-    return PTE_Check_Failure((), if is_read_only then PTE_No_Permission() else PTE_No_Access());
+    return PTE_Check_Failure((), if is_read_only then PTE_No_Permission() else PTE_SSMP_Violation());
   };
 
   // Step 8 of VATP (see vmem.sail).

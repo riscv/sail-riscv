@@ -379,6 +379,24 @@ function clause hartSupports(Ext_Zvl512b) = sizeof(vlen_exp) >= 9
 enum clause extension = Ext_Zvl1024b
 mapping clause extensionName = Ext_Zvl1024b <-> "zvl1024b"
 function clause hartSupports(Ext_Zvl1024b) = sizeof(vlen_exp) >= 10
+enum clause extension = Ext_Zvl2048b
+mapping clause extensionName = Ext_Zvl2048b <-> "zvl2048b"
+function clause hartSupports(Ext_Zvl2048b) = sizeof(vlen_exp) >= 11
+enum clause extension = Ext_Zvl4096b
+mapping clause extensionName = Ext_Zvl4096b <-> "zvl4096b"
+function clause hartSupports(Ext_Zvl4096b) = sizeof(vlen_exp) >= 12
+enum clause extension = Ext_Zvl8192b
+mapping clause extensionName = Ext_Zvl8192b <-> "zvl8192b"
+function clause hartSupports(Ext_Zvl8192b) = sizeof(vlen_exp) >= 13
+enum clause extension = Ext_Zvl16384b
+mapping clause extensionName = Ext_Zvl16384b <-> "zvl16384b"
+function clause hartSupports(Ext_Zvl16384b) = sizeof(vlen_exp) >= 14
+enum clause extension = Ext_Zvl32768b
+mapping clause extensionName = Ext_Zvl32768b <-> "zvl32768b"
+function clause hartSupports(Ext_Zvl32768b) = sizeof(vlen_exp) >= 15
+enum clause extension = Ext_Zvl65536b
+mapping clause extensionName = Ext_Zvl65536b <-> "zvl65536b"
+function clause hartSupports(Ext_Zvl65536b) = sizeof(vlen_exp) >= 16
 // Vector Extensions for Embedded Processors
 enum clause extension = Ext_Zve32f
 mapping clause extensionName = Ext_Zve32f <-> "zve32f"
@@ -498,10 +516,24 @@ mapping clause extensionName = Ext_Zvksg <-> "zvksg"
 function clause hartSupports(Ext_Zvksg) = hartSupports(Ext_Zvks) & hartSupports(Ext_Zvkg)
 function clause currentlyEnabled(Ext_Zvksg) = hartSupports(Ext_Zvksg)
 
+// Privileged architecture version 1.12.
+enum clause extension = Ext_Ss1p12
+mapping clause extensionName = Ext_Ss1p12 <-> "ss1p12"
+function clause hartSupports(Ext_Ss1p12) = hartSupports(Ext_S) & priv_isa_version == Privileged_ISA_1_12
+function clause currentlyEnabled(Ext_Ss1p12) = hartSupports(Ext_Ss1p12)
+// Supervisor architecture version 1.13.
+enum clause extension = Ext_Ss1p13
+mapping clause extensionName = Ext_Ss1p13 <-> "ss1p13"
+function clause hartSupports(Ext_Ss1p13) = hartSupports(Ext_S) & priv_isa_version == Privileged_ISA_1_13
+function clause currentlyEnabled(Ext_Ss1p13) = hartSupports(Ext_Ss1p13)
 // Main memory supports page table reads
 enum clause extension = Ext_Ssccptr
 mapping clause extensionName = Ext_Ssccptr <-> "ssccptr"
 function clause hartSupports(Ext_Ssccptr) = config extensions.Ssccptr.supported
+// Supervisor Counter Configuration
+enum clause extension = Ext_Ssccfg
+mapping clause extensionName = Ext_Ssccfg <-> "ssccfg"
+function clause hartSupports(Ext_Ssccfg) = config extensions.Ssccfg.supported
 // Count Overflow and Mode-Based Filtering
 enum clause extension = Ext_Sscofpmf
 mapping clause extensionName = Ext_Sscofpmf <-> "sscofpmf"
@@ -626,6 +658,10 @@ enum clause extension = Ext_Svvptc
 mapping clause extensionName = Ext_Svvptc <-> "svvptc"
 function clause hartSupports(Ext_Svvptc) = config extensions.Svvptc.supported
 
+// Machine Counter Delegation
+enum clause extension = Ext_Smcdeleg
+mapping clause extensionName = Ext_Smcdeleg <-> "smcdeleg"
+function clause hartSupports(Ext_Smcdeleg) = config extensions.Smcdeleg.supported
 // Cycle and Instret Privilege Mode Filtering
 enum clause extension = Ext_Smcntrpmf
 mapping clause extensionName = Ext_Smcntrpmf <-> "smcntrpmf"
@@ -686,6 +722,8 @@ function hartSupports_measure(ext : extension) -> int =
     Ext_Zvks => 1, // > Zvksed
     Ext_Sspm => 1, // > S
     Ext_Supm => 1, // > S
+    Ext_Ss1p12 => 1, // > S
+    Ext_Ss1p13 => 1, // > S
 
     Ext_C => 2, // > D
     Ext_Zvknc => 2, // > Zvkn
@@ -730,6 +768,8 @@ function currentlyEnabled_measure(ext : extension) -> int =
     // Note: even though these match the default case, making them explicit to
     // annotate the chain of dependencies
     Ext_D => 2, // > F
+    Ext_Ss1p12 => 2, // > S
+    Ext_Ss1p13 => 2, // > S
     Ext_Sscounterenw => 2, // > S
     Ext_Ssdbltrp => 2, // > S
     Ext_Ssstrict => 2, // > S
@@ -763,6 +803,8 @@ function currentlyEnabled_measure(ext : extension) -> int =
     Ext_Zvfbfwma => 4, // > Zvfbfmin
     Ext_Zvfh => 4, // > Zfhmin
 
+    Ext_Ssccfg => 5, // > Sscsrind
+    Ext_Smcdeleg => 5, // > Sscsrind
     Ext_Shcounterenw => 5, // > H
     Ext_Shgatpa => 5, // > H
     Ext_Shlcofideleg => 5, // > H
@@ -919,8 +961,17 @@ let extensions_ordered_for_isa_string = [
   Ext_Zvl256b,
   Ext_Zvl512b,
   Ext_Zvl1024b,
+  Ext_Zvl2048b,
+  Ext_Zvl4096b,
+  Ext_Zvl8192b,
+  Ext_Zvl16384b,
+  Ext_Zvl32768b,
+  Ext_Zvl65536b,
 
   // Supervisor extensions, ordered alphabetically.
+  Ext_Ss1p12,
+  Ext_Ss1p13,
+  Ext_Ssccfg,
   Ext_Ssccptr,
   Ext_Sscofpmf,
   Ext_Sscounterenw,
@@ -956,6 +1007,7 @@ let extensions_ordered_for_isa_string = [
   Ext_Shvstvecd,
 
   // Machine mode extensions, ordered alphabetically.
+  Ext_Smcdeleg,
   Ext_Smcntrpmf,
   Ext_Smcsrind,
   Ext_Smdbltrp,

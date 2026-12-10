@@ -66,11 +66,11 @@ function textra_match(t : TExtra, priv : Privilege) -> bool = mhselect_match(t) 
 
 function icount_match(t : ICount, priv : Privilege, reentrance : bool) -> bool = {
   not(t.action == TA_Breakpoint & reentrance) & textra_match(t.textra, priv) & (match priv {
-    Machine           => t.m,
-    Supervisor        => t.s,
-    User              => t.u,
-    VirtualSupervisor => t.vs,
-    VirtualUser       => t.vu,
+    Machine           => t.modes.m,
+    Supervisor        => t.modes.s,
+    User              => t.modes.u,
+    VirtualSupervisor => t.modes.vs,
+    VirtualUser       => t.modes.vu,
   })
 }
 
@@ -87,7 +87,7 @@ function match_icount_triggers(priv : Privilege, reentrance : bool) -> unit = {
           // (`write_sets_pending` as false) be set.  If that write
           // updated `pending`, that value may be overridden.
           let set_pending : bool = match written_trigger_index {
-            Some(idx, TDATA1) => idx != i | icount_self_write_sets_pending,
+            Some(idx, TDATA1) => idx != i | t.cfg.self_write_sets_pending,
             Some(_, _)        => true,
             None()            => true,
           };
@@ -98,7 +98,7 @@ function match_icount_triggers(priv : Privilege, reentrance : bool) -> unit = {
             // When count is 0, it stays at 0 until explicitly written.
             0 => t,
             1 => {t with
-                   count = if icount_count_is_hardwired_one then t.count else zeros(),
+                   count = if t.cfg.count_is_hardwired_one then t.count else zeros(),
                    pending = set_pending},
             _ => {t with count = t.count - 1},
           };
@@ -119,11 +119,11 @@ function match_icount_triggers(priv : Privilege, reentrance : bool) -> unit = {
 
 function itrigger_match(t : ITrigger, intr : InterruptType, from_priv : Privilege, to_priv : Privilege) -> bool = {
   let priv_match : bool = not(prevent_reentrance(t.action, to_priv)) & textra_match(t.textra, from_priv) & (match from_priv {
-    Machine           => t.m,
-    Supervisor        => t.s,
-    User              => t.u,
-    VirtualSupervisor => t.vs,
-    VirtualUser       => t.vu,
+    Machine           => t.modes.m,
+    Supervisor        => t.modes.s,
+    User              => t.modes.u,
+    VirtualSupervisor => t.modes.vs,
+    VirtualUser       => t.modes.vu,
   });
 
   priv_match & ((t.tdata2 & make_itrigger_flag(intr)) != zeros())
@@ -151,11 +151,11 @@ function match_itrigger_triggers(intr : InterruptType, from_priv : Privilege, to
 
 private function etrigger_match(t : ETrigger, e : ExceptionType, from_priv : Privilege, to_priv : Privilege) -> bool = {
   let priv_match : bool = not(prevent_reentrance(t.action, to_priv)) & textra_match(t.textra, from_priv) & (match from_priv {
-    Machine           => t.m,
-    Supervisor        => t.s,
-    User              => t.u,
-    VirtualSupervisor => t.vs,
-    VirtualUser       => t.vu,
+    Machine           => t.modes.m,
+    Supervisor        => t.modes.s,
+    User              => t.modes.u,
+    VirtualSupervisor => t.modes.vs,
+    VirtualUser       => t.modes.vu,
   });
 
   priv_match & ((t.tdata2 & make_etrigger_flag(e)) != zeros())
@@ -187,13 +187,13 @@ private function compare_access_size forall 'n, 0 < 'n <= max_mem_access. (
 ) -> bool =
   (t_size == 0) | (t_size == 8 * width)
 
-private function compare_value_napot(value : xlenbits, tdata2 : xlenbits) -> bool = {
+private function compare_value_napot(maskmax : maskmax, value : xlenbits, tdata2 : xlenbits) -> bool = {
   let lsz : range(0, xlen - 1) = match least_significant_zero(tdata2) {
     None()  => internal_error(__FILE__, __LINE__, "Invalid tdata2 for NAPOT match: " ^ bits_str(tdata2)),
     Some(i) => i,
   };
-  // `tdata2` should have been validated.
-  assert(lsz < sdtrig_mcontrol6_maskmax);
+  // `tdata2` should have been validated in `trigger_write_tdata2()`.
+  assert(lsz < maskmax);
   let M = xlen - 1 - lsz;
   assert(M > 0);
   value[xlen - 1 .. xlen - M] == tdata2[xlen - 1 .. xlen - M]
@@ -211,84 +211,129 @@ private function compare_value_mask(value : xlenbits, tdata2 : xlenbits, mask_ty
   (test_val & mask) == check_val
 }
 
-private function compare_value_xlen(t_match : Trig_Match, value : xlenbits, tdata2 : xlenbits) -> bool = {
+private function compare_value_xlen(t_match : Trig_Match, maskmax : maskmax, value : xlenbits, tdata2 : xlenbits) -> bool = {
   match t_match {
     TM_EQ          => value == tdata2,
-    TM_NAPOT       => compare_value_napot(value, tdata2),
+    TM_NAPOT       => compare_value_napot(maskmax, value, tdata2),
     TM_GE          => value >=_u tdata2,
     TM_LT          => value <_u tdata2,
     TM_MASK_LO     => compare_value_mask(value, tdata2, MASK_LO),
     TM_MASK_HI     => compare_value_mask(value, tdata2, MASK_HI),
 
     TM_NEQ         => value != tdata2,
-    TM_NOT_NAPOT   => not(compare_value_napot(value, tdata2)),
+    TM_NOT_NAPOT   => not(compare_value_napot(maskmax, value, tdata2)),
     TM_NOT_MASK_LO => not(compare_value_mask(value, tdata2, MASK_LO)),
     TM_NOT_MASK_HI => not(compare_value_mask(value, tdata2, MASK_HI)),
   }
 }
 
-let address_select_matches_all : bool = config extensions.Sdtrig.mcontrol6.address_select_matches_all_addresses
+// The compiler does not allow this to be a mapping since the types
+// are the same on both sides.
+private function negate_match(t_match : Trig_Match) -> Trig_Match =
+  match t_match {
+   TM_EQ          => TM_NEQ,
+   TM_NAPOT       => TM_NOT_NAPOT,
+   TM_GE          => TM_LT,
+   TM_LT          => TM_GE,
+   TM_MASK_LO     => TM_NOT_MASK_LO,
+   TM_MASK_HI     => TM_NOT_MASK_HI,
+   TM_NEQ         => TM_EQ,
+   TM_NOT_NAPOT   => TM_NAPOT,
+   TM_NOT_MASK_LO => TM_MASK_LO,
+   TM_NOT_MASK_HI => TM_MASK_HI,
+ }
+
+private function is_negative_match(t_match : Trig_Match) -> bool =
+  match t_match {
+    TM_NEQ         => true,
+    TM_NOT_NAPOT   => true,
+    TM_NOT_MASK_LO => true,
+    TM_NOT_MASK_HI => true,
+
+    _              => false,
+  }
 
 private function compare_address forall 'width, 0 < 'width <= max_mem_access. (
-  t_match : Trig_Match,
-  addr    : xlenbits,
-  width   : int('width),
-  tdata2  : xlenbits,
+  t_match   : Trig_Match,
+  maskmax   : maskmax,
+  match_all : bool,
+  addr      : xlenbits,
+  width     : int('width),
+  tdata2    : xlenbits,
 ) -> option(xlenbits) = {
-  let span = if address_select_matches_all then width - 1 else 0;
+  let span = if match_all then width - 1 else 0;
+
+  let is_negative = is_negative_match(t_match);
+  let t_match = if is_negative then negate_match(t_match) else t_match;
+  var match_val : option(xlenbits) = None();
 
   foreach (i from 0 to span) {
     let match_addr = addr + i;
-    if compare_value_xlen(t_match, match_addr, tdata2)
-    then return Some(match_addr);
+    if compare_value_xlen(t_match, maskmax, match_addr, tdata2) then {
+      // For direct matches, return the first match in the span.
+      if not(is_negative) then return Some(match_addr)
+      else match_val = Some(match_addr);
+    }
   };
+  if not(is_negative) then return None();
 
-  None();
+  // For negative matches, if no address in the span matched the negated match
+  // then the base address matches.
+  if is_none(match_val) then Some(addr) else None()
 }
 
 private function compare_value forall 'width, is_mem_width_wide('width) . (
   t_match : Trig_Match,
   t_size  : Trig_Match_Size,
+  maskmax : maskmax,
   value   : bits(8 * 'width),
   width   : int('width),
   tdata2  : xlenbits,
 ) -> bool = {
   // `tdata2` is of size XLEN, and accesses of larger size are not supported.
   if   width <= xlen_bytes & compare_access_size(t_size, width)
-  then compare_value_xlen(t_match, zero_extend(value), tdata2)
+  then compare_value_xlen(t_match, maskmax, zero_extend(value), tdata2)
   else false
 }
 
-// Returns the value to be used for `tval` if there is a match.
+private function is_mcontrol6_enabled(t : MControl6, priv : Privilege) -> bool =
+  not(prevent_reentrance(t.action, priv)) & textra_match(t.textra, priv) & (match priv {
+    Machine           => t.modes.m,
+    Supervisor        => t.modes.s,
+    User              => t.modes.u,
+    VirtualSupervisor => t.modes.vs,
+    VirtualUser       => t.modes.vu,
+  })
+
+// Returns the value to be used for `tval` if there is a match, and
+// the `mcontrol` variant of the trigger used for the match.
 private function match_mcontrol6(
   idx     : trigger_index,
   t       : MControl6,
   priv    : Privilege,
   payload : MemoryTriggerPayload
-) -> option(xlenbits) = {
+) -> option((xlenbits, MControl_Variant)) = {
 
-  let priv_match : bool = not(prevent_reentrance(t.action, priv)) & textra_match(t.textra, priv) & (match priv {
-    Machine           => t.m,
-    Supervisor        => t.s,
-    User              => t.u,
-    VirtualSupervisor => t.vs,
-    VirtualUser       => t.vu,
-  });
-  if not(priv_match) then return None();
+  if not(is_mcontrol6_enabled(t, priv)) then return None();
 
   let chain_info : string = if t.chain then "in-chain" else "chain-terminating";
+
+  let match_all = t.cfg.address_select_matches_all_addresses;
+  // This is validated in `validate_config()`.
+  let maskmax = t.cfg.maskmax6;
+  assert(0 < maskmax & maskmax < xlen);
 
   match payload {
     // This is matched on the PC before an instruction is actually
     // fetched, so the width of the access is unknown.  Match this
     // only if the `size` is `any` (i.e. 0).
     TriggerFetchAddr(addr) =>
-      if t.execute & t.select == Compare_Address & t.size == 0 & compare_value_xlen(t.t_match, addr, t.tdata2)
+      if t.execute & t.select == Compare_Address & t.size == 0 & compare_value_xlen(t.t_match, maskmax, addr, t.tdata2)
       then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory execute address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Fetch_Address)
       } else None(),
 
     // Since at this point both the PC and the instruction and its
@@ -296,18 +341,18 @@ private function match_mcontrol6(
     // known width as well as execute data compares. Address compares
     // with `size` of `any` should have already matched above.
     TriggerFetchInstr(addr, inst, width) =>
-      if t.execute & t.select == Compare_Address & compare_access_size(t.size, width) & compare_value_xlen(t.t_match, addr, t.tdata2)
+      if t.execute & t.select == Compare_Address & compare_access_size(t.size, width) & compare_value_xlen(t.t_match, maskmax, addr, t.tdata2)
       then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory execute address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
 
         trigger_match_callback(idx);
-        Some(addr)
-      } else if t.execute & t.select == Compare_Data & compare_value(t.t_match, t.size, inst, width, t.tdata2) then {
+        Some(addr, MControl_Fetch_Address)
+      } else if t.execute & t.select == Compare_Data & compare_value(t.t_match, t.size, maskmax, inst, width, t.tdata2) then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory execute data trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Fetch_Data)
       } else None(),
     TriggerAddress(addr_type, addr, width) => {
       let addr_type_match : bool = match addr_type {
@@ -317,47 +362,55 @@ private function match_mcontrol6(
       };
       let size_match : bool = compare_access_size(t.size, width);
       if addr_type_match & size_match & t.select == Compare_Address then {
-        let compare_result = compare_address(t.t_match, addr, width, t.tdata2);
-        if is_some(compare_result) then {
-          if get_config_print_trigger()
-          then print_log("Matched " ^ chain_info ^ " memory address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
-          trigger_match_callback(idx);
-        };
-        compare_result
+        let compare_result = compare_address(t.t_match, maskmax, match_all, addr, width, t.tdata2);
+        match compare_result {
+          Some(addr) => {
+            if get_config_print_trigger()
+            then print_log("Matched " ^ chain_info ^ " memory address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
+            trigger_match_callback(idx);
+            Some(addr, MControl_Data_Address)
+          },
+          None() => None(),
+        }
       } else None()
     },
     TriggerStore(addr, data, width) =>
       if t.store & t.select == Compare_Address & compare_access_size(t.size, width) then {
-        let compare_result = compare_address(t.t_match, addr, width, t.tdata2);
-        if is_some(compare_result) then {
-          if get_config_print_trigger()
-          then print_log("Matched " ^ chain_info ^ " memory store address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
-          trigger_match_callback(idx);
-        };
-        compare_result
-      } else if t.store & t.select == Compare_Data & compare_value(t.t_match, t.size, data, width, t.tdata2) then {
+        let compare_result = compare_address(t.t_match, maskmax, match_all, addr, width, t.tdata2);
+        match compare_result {
+          Some(addr) => {
+            if get_config_print_trigger()
+            then print_log("Matched " ^ chain_info ^ " memory store address trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
+            trigger_match_callback(idx);
+            Some(addr, MControl_Data_Address)
+          },
+          None() => None(),
+        }
+      } else if t.store & t.select == Compare_Data & compare_value(t.t_match, t.size, maskmax, data, width, t.tdata2) then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory store data trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Store_Data)
       } else None(),
     TriggerLoadData(addr, data, width) =>
-      if t.load & t.select == Compare_Data & compare_value(t.t_match, t.size, data, width, t.tdata2) then {
+      if t.load & t.select == Compare_Data & compare_value(t.t_match, t.size, maskmax, data, width, t.tdata2) then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory load data trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        Some(addr, MControl_Load_Data)
       } else None(),
     TriggerAMOData(addr, loaded, stored, width) => {
       if not((t.load | t.store) & t.select == Compare_Data) then return None();
 
-      let load_matched  = t.load  & compare_value(t.t_match, t.size, loaded, width, t.tdata2);
-      let store_matched = t.store & compare_value(t.t_match, t.size, stored, width, t.tdata2);
+      let load_matched  = t.load  & compare_value(t.t_match, t.size, maskmax, loaded, width, t.tdata2);
+      let store_matched = t.store & compare_value(t.t_match, t.size, maskmax, stored, width, t.tdata2);
       if load_matched | store_matched then {
         if get_config_print_trigger()
         then print_log("Matched " ^ chain_info ^ " memory data trigger at index #" ^ dec_str(idx) ^ " with action " ^ trigger_action_name(t.action));
         trigger_match_callback(idx);
-        Some(addr)
+        // Since `TriggerAMOData` is implemented as an after trigger,
+        // it is marked as `Load_Data` for trigger priority purposes.
+        Some(addr, MControl_Load_Data)
       } else None()
     },
   }
@@ -377,77 +430,162 @@ mapping loop_chain_state_name : loop_chain_state <-> string = {
 
 overload to_str = {loop_chain_state_name}
 
+// NOTE:
+//
+// The implementation only uses `Hit_before` (1) and `Hit_imm_after`
+// (3) values for the hit field of `mcontrol6` triggers, even in cases
+// where an instruction (e.g. a vector memory instruction) can cause
+// both `Before` and `After` triggers to fire. It may be that the hit
+// value for the `After` trigger in such cases needs to be `Hit_after`
+// (2) instead of `Hit_imm_after` (3). If that is the case, the hit
+// matching and other code would need to be changed.
+
 private function match_memory_triggers(
   priv    : Privilege,
   payload : MemoryTriggerPayload,
-  hit     : Hit
+  hit     : Hit,
+  is_gva  : bool
 ) -> option(pending_trigger_info) = {
   assert(num_triggers > 0);
+
+  // The hit matching is based on the current implementation choice of
+  // only supporting `Hit_before` and `Hit_imm_after` (i.e. only
+  // precise triggers).  `Hit_after` support will likely require
+  // substantial changes.  See above note.
+  assert(hit == Hit_before | hit == Hit_imm_after);
 
   var chain_state : loop_chain_state =
     if trigger_is_in_chain(triggers[0]) then InChainWithMatch else NotInChain;
 
-  // The loop takes the last matching trigger.
+  // The chain's priority is that of the lowest priority trigger in
+  // the chain.  This is reset for each chain.
+  var chain_priority : trigger_priority = max_trigger_priority;
+
+  // The loop takes the highest priority matching chain.
   var matched_info : option(pending_trigger_info) = None();
+
+  // The priority of `matched_info`.
+  var matched_prio : trigger_priority = min_trigger_priority;
 
   foreach (i from 0 to num_triggers - 1) {
     match triggers[i] {
       T_mcontrol6(t) => {
-        // Only do a match if there is no existing match and we're not
-        // prevented by chain conditions.
-        let match_result = if   is_none(t.match_info) & chain_state != InChainWithoutMatch
-                           then match match_mcontrol6(i, t, priv, payload) {
-                             None()     => None(),
-                             Some(tval) => Some(tval, hit),
-                           } else t.match_info;
+
+        // Compute the match for this trigger.
+        let match_result : option(mcontrol_match_info) = match t.match_info {
+          None() =>
+            // There is no existing match; only do a match if not
+            // prevented by chain conditions.
+            if chain_state != InChainWithoutMatch
+            then match match_mcontrol6(i, t, priv, payload) {
+              None() => None(),
+              Some(tval, mvariant) => {
+                chain_priority = min(chain_priority, mcontrol_priority(mvariant));
+                Some(struct { tval, is_gva, hit, mvariant, chain_priority, priv })
+              },
+            } else None(),
+          Some(struct { chain_priority = trig_priority, _ }) => {
+            // Update the chain priority from the existing match.
+            assert(chain_state == NotInChain | chain_state == InChainWithMatch);
+            // The chain priority should only decrease along the chain.
+            assert(trig_priority <= chain_priority);
+            chain_priority = trig_priority;
+            t.match_info
+          },
+        };
+
         triggers[i] = T_mcontrol6({t with match_info = match_result});
+
+        // Set `matched_info` only if the match of the chain is of the
+        // same type as `hit`.  This ensures that `before` searches
+        // find `before` matches, and similarly for `after`. This assumes
+        // the invariant in the above assertion for `hit`.  Also
+        // ensure that the match occurred at the privilege being
+        // searched for.
+
         match chain_state {
           NotInChain =>
             if t.chain then {
               chain_state = if is_some(match_result) then InChainWithMatch else InChainWithoutMatch;
-            } else match match_result {
-              None()        => (),
-              Some(tval, _) => matched_info = Some(t.action, i, tval),
+            } else {
+              // `match_result` might have been from an existing match
+              // that is not enabled anymore.
+              if is_mcontrol6_enabled(t, priv) then {
+                match match_result {
+                  None() => (),
+                  Some(struct { tval, is_gva, hit = h, chain_priority = prio, priv = match_priv, _ }) =>
+                    if h == hit & match_priv == priv & (is_none(matched_info) | prio > matched_prio) then {
+                      matched_info = Some(t.action, i, tval, is_gva);
+                      matched_prio = prio;
+                    },
+                }
+              };
+              chain_priority = max_trigger_priority;
             },
           InChainWithoutMatch => {
             // This trigger should not have matched yet.
             assert(is_none(match_result));
-            if not(t.chain) then chain_state = NotInChain;
+            if not(t.chain) then {
+              chain_state = NotInChain;
+              chain_priority = max_trigger_priority;
+            };
           },
           InChainWithMatch =>
             if t.chain then {
               if is_none(match_result) then chain_state = InChainWithoutMatch;
             } else {
-              chain_state = NotInChain;
               // The chain ended.
-              match match_result {
-                None()        => (),
-                Some(tval, _) => matched_info = Some(t.action, i, tval),
+              chain_state = NotInChain;
+              chain_priority = max_trigger_priority;
+              if is_mcontrol6_enabled(t, priv) then {
+                match match_result {
+                  None() => (),
+                  Some(struct { tval, is_gva, hit = h, chain_priority = prio, priv = match_priv, _ }) => {
+                    if h == hit & match_priv == priv & (is_none(matched_info) | prio > matched_prio) then {
+                      matched_info = Some(t.action, i, tval, is_gva);
+                      matched_prio = prio;
+                    }
+                  },
+                }
               }
             }
         }
       },
-      _ => chain_state = NotInChain,
+      _ => {
+        chain_state = NotInChain;
+        chain_priority = max_trigger_priority;
+      },
     }
   };
 
   matched_info
 }
 
-// This function can be called multiple times during the execution of
-// an instruction, for progressively lower priority `before` triggers.
-function match_memory_trigger_before(priv : Privilege, payload : MemoryTriggerPayload) -> option(pending_trigger_info) = {
-  if not(currentlyEnabled(Ext_Sdtrig)) then return None();
+function clear_mcontrol6_matches() -> unit = {
+  if not(currentlyEnabled(Ext_Sdtrig)) then return ();
 
-  match_memory_triggers(priv, payload, Hit_before)
+  foreach (i from 0 to num_triggers - 1) {
+    match triggers[i] {
+      T_mcontrol6(s) => triggers[i] = T_mcontrol6({s with match_info = None()}),
+      _ => (),
+    }
+  }
 }
 
-function match_memory_trigger_after(priv : Privilege, payload : MemoryTriggerPayload) -> unit = {
+// This function can be called multiple times during the execution of
+// an instruction, for progressively lower priority `before` triggers.
+function match_memory_trigger_before(priv : Privilege, payload : MemoryTriggerPayload, is_gva : bool) -> option(pending_trigger_info) = {
+  if not(currentlyEnabled(Ext_Sdtrig)) then return None();
+
+  match_memory_triggers(priv, payload, Hit_before, is_gva)
+}
+
+function match_memory_trigger_after(priv : Privilege, payload : MemoryTriggerPayload, is_gva : bool) -> unit = {
   if not(currentlyEnabled(Ext_Sdtrig)) then return ();
 
   // Update the trigger internal state for where
   // `find_highest_priority_pending_trigger` can find it.
-  let _ = match_memory_triggers(priv, payload, Hit_imm_after);
+  let _ = match_memory_triggers(priv, payload, Hit_imm_after, is_gva);
 }
 
 // firing
@@ -462,22 +600,48 @@ function match_memory_trigger_after(priv : Privilege, payload : MemoryTriggerPay
 function fire_pending_before_triggers(_pti : pending_trigger_info) -> unit = {
   assert(num_triggers > 0);
 
+  // Scan the triggers to compute the highest priority among those
+  // pending.  The second scan below will fire those at this priority.
+  //
+  // It would be better to maintain the highest priority
+  // incrementally, leveraging the existing matching loops for each
+  // trigger type, and remove the need for the first scan.  This is
+  // left for a future refactor.
+
+  var max_pending_priority : trigger_priority = min_trigger_priority;
+
+  foreach (i from 0 to num_triggers - 1) {
+    let t = triggers[i];
+    match triggers[i] {
+      T_mcontrol6(s) if not(s.chain) => match s.match_info {
+        Some(struct { hit, chain_priority, _ }) if hit == Hit_before =>
+          max_pending_priority = max(max_pending_priority, chain_priority),
+        _ => (),
+      },
+      _ => (),
+    }
+  };
+
+  // This function can only be called if there is a trigger to fire.
+  assert(max_pending_priority != min_trigger_priority);
+
   foreach (i from 0 to num_triggers - 1) {
     let t = triggers[i];
     match triggers[i] {
       T_mcontrol6(s) => match s.match_info {
-        None()       => (),
-        Some(_, hit) => {
-          // Set hit only on triggers that terminate a chain since they are the ones
-          // that fire; the action on the other triggers is ignored.
-          let s = if not(s.chain) & hit == Hit_before then {
-                    if get_config_print_trigger()
-                    then print_log("Fired " ^ trigger_name(t) ^ " at index #" ^ dec_str(i) ^ " with action " ^ trigger_action_name(s.action));
-                    trigger_fire_callback(i);
-                    {s with hit}
-                  } else s;
-          triggers[i] = T_mcontrol6({s with match_info = None()});
-        },
+        Some(struct {hit, chain_priority, _ }) if hit == Hit_before =>
+          if not(s.chain) & chain_priority == max_pending_priority then {
+            // Set hit only on triggers that terminate a chain since they are the ones
+            // that fire; the action on the other triggers is ignored.
+            if   get_config_print_trigger()
+            then print_log("Fired " ^ trigger_name(t) ^ " at index #" ^ dec_str(i) ^ " with action " ^ trigger_action_name(s.action));
+            trigger_fire_callback(i);
+            triggers[i] = T_mcontrol6({s with hit, match_info = None()})
+          } else {
+            // This trigger cannot fire, so clear its match.
+            triggers[i] = T_mcontrol6({s with match_info = None()})
+          },
+        _ => (),
       },
       _ => (),
     };
@@ -487,9 +651,11 @@ function fire_pending_before_triggers(_pti : pending_trigger_info) -> unit = {
 private function fire_trigger_after(idx : trigger_index) -> bool = {
   let (t, action, fired) : (Trigger, Trig_Action, bool) = match triggers[idx] {
     T_icount(t) => {
-      let t = if icount_count_is_hardwired_one
-              then {t with m = false, s = false, u = false, vs = false, vu = false}
-              else t;
+      let t = if t.cfg.count_is_hardwired_one
+              then {
+                let modes : trigger_privilege_modes = struct {m = false, s = false, u = false, vs = false, vu = false};
+                {t with modes}
+              } else t;
       (T_icount({t with pending = false, hit = true}), t.action, true)
     },
     T_itrigger(t) => {
@@ -499,12 +665,10 @@ private function fire_trigger_after(idx : trigger_index) -> bool = {
       (T_etrigger({t with pending = false}), t.action, true)
     },
     T_mcontrol6(t) => match t.match_info {
-      Some(_, hit) => {
-        // We could have chains with mixed `before` and `after`
-        // timing; these can only fire `after`.  For partially matched
-        // `before` triggers, this resets their match state; for
-        // matched triggers it also sets `hit`.
-        assert(t.chain | hit == Hit_imm_after);
+      Some(_) => {
+        // The `hit` and match `priv` are checked in the caller.  This
+        // only needs to ensure that only the terminating trigger in a
+        // chain is the one that fires.
         let fire = not(t.chain);
         (T_mcontrol6({t with
            hit = if fire then Hit_imm_after else t.hit,
@@ -512,7 +676,7 @@ private function fire_trigger_after(idx : trigger_index) -> bool = {
          }), t.action, fire)
       },
       // Shouldn't really get this case, since it is handled in the caller.
-      None()       => (T_mcontrol6(t), t.action, false),
+      None() => (T_mcontrol6(t), t.action, false),
     },
     T_disabled(_) => internal_error(__FILE__, __LINE__, "Disabled triggers cannot fire."),
   };
@@ -537,6 +701,42 @@ function find_highest_priority_pending_trigger(priv : Privilege) -> option(pendi
 
   assert(num_triggers > 0);
 
+  // See the note in `fire_pending_before_triggers()` about making
+  // this more efficient.
+
+  var max_pending_priority : trigger_priority = min_trigger_priority;
+
+  foreach (i from 0 to num_triggers - 1) {
+    match triggers[i] {
+      T_disabled(_) => (),
+      T_icount(t) =>
+        if t.pending & icount_match(t, priv, prevent_reentrance(TA_Breakpoint, priv)) then {
+          max_pending_priority = max(max_pending_priority, t.priority);
+        },
+      T_itrigger(t) =>
+        if t.pending & not(prevent_reentrance(t.action, priv)) then {
+          max_pending_priority = max(max_pending_priority, t.priority);
+        },
+      T_etrigger(t) =>
+        if t.pending & not(prevent_reentrance(t.action, priv)) then {
+          max_pending_priority = max(max_pending_priority, t.priority);
+        },
+      T_mcontrol6(t) =>
+        if not(t.chain) then match t.match_info {
+          Some(struct {hit, chain_priority, priv = match_priv, _ }) =>
+            if hit == Hit_imm_after & match_priv == priv then {
+              max_pending_priority = max(max_pending_priority, chain_priority)
+            },
+          None() => (),
+        },
+    }
+  };
+
+  if max_pending_priority == min_trigger_priority then {
+    // There is no trigger at this priority.
+    return None();
+  };
+
   // TODO: When TA_Enter_Debug when Sdext is supported and TA_Enter_Debug
   // and TA_Breakpoint actions are both pending, make both actions
   // take place.
@@ -552,67 +752,83 @@ function find_highest_priority_pending_trigger(priv : Privilege) -> option(pendi
   var pending_index : trigger_index = 0;
   var pending_action : Trig_Action = TA_Breakpoint;
   var pending_tval : xlenbits = zeros();
+  var pending_is_gva : bool = false;
 
   foreach (i from 0 to num_triggers - 1) {
     match triggers[i] {
       T_disabled(_) => (),
       T_icount(t) => {
         assert(t.pending ==> t.active);
-        // icount triggers fire in a mode where the trigger is enabled.
         if t.pending & icount_match(t, priv, prevent_reentrance(TA_Breakpoint, priv)) then {
+          // This trigger has the highest priority.
+          assert(t.priority == max_pending_priority);
           found_pending = true;
           pending_index  = i;
           pending_action = t.action;
-          if pending_action == TA_Breakpoint then pending_tval = zeros();
+          if pending_action == TA_Breakpoint then {
+            pending_tval   = zeros();
+            pending_is_gva = false;
+          };
           let fired = fire_trigger_after(i);
           assert(fired);
         }
       },
       T_itrigger(t) =>
         if t.pending & not(prevent_reentrance(t.action, priv)) then {
+          // This trigger has the highest priority.
+          assert(t.priority == max_pending_priority);
           found_pending = true;
           pending_index  = i;
           pending_action = t.action;
-          if pending_action == TA_Breakpoint then pending_tval = zeros();
+          if pending_action == TA_Breakpoint then {
+            pending_tval   = zeros();
+            pending_is_gva = false;
+          };
           let fired = fire_trigger_after(i);
           assert(fired);
         },
       T_etrigger(t) =>
         if t.pending & not(prevent_reentrance(t.action, priv)) then {
+          // This trigger has the highest priority.
+          assert(t.priority == max_pending_priority);
           found_pending = true;
           pending_index  = i;
           pending_action = t.action;
-          if pending_action == TA_Breakpoint then pending_tval = zeros();
+          if pending_action == TA_Breakpoint then {
+            pending_tval   = zeros();
+            pending_is_gva = false;
+          };
           let fired = fire_trigger_after(i);
           assert(fired);
         },
       T_mcontrol6(t) => {
         match t.match_info {
-          Some(tval, _) => {
-            // Since these triggers matched, their reentrancy condition
-            // should not have changed. For `before` triggers, the
-            // instruction did not execute, so there should be no change;
-            // for `after` triggers (that apply to Loads and AMOs), the
-            // instruction retired successfully.  Partially matched
-            // chains should have been removed by `update_triggers()`.
-            assert(not(prevent_reentrance(t.action, priv)));
-            // Though these triggers matched, they may not actually
-            // fire due to chain conditions.
-            let fired = fire_trigger_after(i);
-            if fired then {
-              found_pending = true;
-              pending_index  = i;
-              pending_action = t.action;
-              if pending_action == TA_Breakpoint then pending_tval = tval;
-            };
-          },
+          Some(struct { tval, is_gva, hit, chain_priority, priv = match_priv, _ }) =>
+            if hit == Hit_imm_after
+              & match_priv == priv
+              & chain_priority == max_pending_priority
+            then {
+              assert(not(prevent_reentrance(t.action, priv)));
+              // Though these triggers matched, they may not actually
+              // fire due to chain conditions.
+              let fired = fire_trigger_after(i);
+              if fired then {
+                found_pending = true;
+                pending_index  = i;
+                pending_action = t.action;
+                if pending_action == TA_Breakpoint then {
+                  pending_tval   = tval;
+                  pending_is_gva = is_gva;
+                };
+              };
+            },
           None()  => (),
         }
       },
     }
   };
 
-  if found_pending then Some(pending_action, pending_index, pending_tval)
+  if found_pending then Some(pending_action, pending_index, pending_tval, pending_is_gva)
   else None()
 }
 
