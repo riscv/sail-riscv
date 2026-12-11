@@ -1,3 +1,8 @@
+# Release notes for the next version
+
+- Important issues addressed and bugs fixed:
+  - https://github.com/riscv/sail-riscv/issues/2199: the RCID and MCID fields in `srmcfg` were swapped
+
 # Release notes for version 0.17.1
 
 This is a bug-fix release for the bug listed below.
