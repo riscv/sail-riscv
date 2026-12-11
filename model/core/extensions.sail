@@ -968,6 +968,9 @@ let extensions_ordered_for_isa_string = [
   Ext_Zvl32768b,
   Ext_Zvl65536b,
 
+  // User-level extensions, ordered alphabetically.
+  Ext_Supm,
+
   // Supervisor extensions, ordered alphabetically.
   Ext_Ss1p12,
   Ext_Ss1p13,
@@ -986,7 +989,6 @@ let extensions_ordered_for_isa_string = [
   Ext_Sstvala,
   Ext_Sstvecd,
   Ext_Ssu64xl,
-  Ext_Supm,
   Ext_Svade,
   Ext_Svadu,
   Ext_Svinval,
