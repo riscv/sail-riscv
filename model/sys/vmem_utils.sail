@@ -159,23 +159,36 @@ function memory_exception(e : ExceptionType, excinfo : xlenbits, access_info : A
   trap(mem_exception_context(e, excinfo, access_info))
 
 // Helper for translated read access.
-private function translate_and_read_value forall 'width, 0 < 'width <= max_mem_access.
-  (vaddr : virtaddr, width : int('width), access : MemoryAccessType(mem_payload), access_info : AccessInfo, aq : bool, rl : bool, res : bool)
-  -> result((physaddr, bits(8 * 'width)), ExecutionResult) = {
+private function translate_and_read_value forall 'width, 0 < 'width <= max_mem_access. (
+  vaddr : virtaddr,
+  width : int('width),
+  access : MemoryAccessType(mem_payload),
+  access_info : AccessInfo,
+  aq : bool,
+  rl : bool,
+  res : bool,
+  is_unsplittable_page_straddle : bool,
+) -> result((physaddr, bits(8 * 'width)), ExecutionResult) = {
 
   let eff_priv = access_info.eff_privilege;
 
   match translateAddr(vaddr, access, eff_priv) {
     Err(e, _) => Err(trap(e)),
 
-    Ok(paddr, pbmt, _) => match mem_read(access, pbmt, eff_priv, paddr, width, aq, rl, res) {
-      Err(exc_paddr, e) => {
-        let exc_vaddr = exception_vaddr(access_info, vaddr, paddr, exc_paddr);
-        Err(memory_exception(e, exc_vaddr, access_info))
-      },
+    Ok(paddr, pbmt, _) =>
+      if is_unsplittable_page_straddle then {
+        match plat_page_straddle_exception {
+          AccessFault        => Err(memory_exception(E_Load_Access_Fault(), bits_of(vaddr), access_info)),
+          AlignmentException => Err(memory_exception(E_Load_Addr_Align(), bits_of(vaddr), access_info)),
+        }
+      } else match mem_read(access, pbmt, eff_priv, paddr, width, aq, rl, res) {
+        Err(exc_paddr, e) => {
+          let exc_vaddr = exception_vaddr(access_info, vaddr, paddr, exc_paddr);
+          Err(memory_exception(e, exc_vaddr, access_info))
+        },
 
-      Ok(v) => Ok(paddr, v),
-    }
+        Ok(v) => Ok(paddr, v),
+      },
   }
 }
 
@@ -219,9 +232,14 @@ function vmem_read_addr(vaddr, width, access, access_info, aq, rl, res) = {
   var data = zeros(8 * width);
 
   // We should only split the access before address translation if (a)
-  // virtual memory is in effect, and (b) it crosses a page boundary.
-  // If we do split, perform the split access in the configured order.
-  let do_split_access = is_vmem_active(eff_priv) & next_page_bytes > 0 & not(res);
+  // virtual memory is in effect, (b) it crosses a page boundary,
+  // and (c) it is not forbidden by LR/SC or the page-straddle
+  // configuration. If we do split, perform the split access in the
+  // configured order.
+  let is_splittable_access = is_vmem_active(eff_priv) & next_page_bytes > 0 & not(res);
+  let do_split_access = is_splittable_access & plat_page_straddles_can_be_split;
+  let is_unsplittable_page_straddle = is_splittable_access & not(plat_page_straddles_can_be_split);
+
   let lo_bytes = if do_split_access then in_page_bytes else width;
   let hi_bytes = width - lo_bytes;
 
@@ -235,7 +253,8 @@ function vmem_read_addr(vaddr, width, access, access_info, aq, rl, res) = {
     let access_width = if next_page then hi_bytes else lo_bytes;
     if access_width > 0 then {
       let addr = transform_effective_address(Virtaddr(vaddr_bits + offset), access_info);
-      match translate_and_read_value(addr, access_width, access, access_info, aq, rl, res) {
+      match translate_and_read_value(addr, access_width, access, access_info, aq, rl, res,
+                                     is_unsplittable_page_straddle) {
         Err(e)       => return Err(e),
         Ok(paddr, v) => {
           if res then {
@@ -260,9 +279,17 @@ function vmem_read_addr(vaddr, width, access, access_info, aq, rl, res) = {
 }
 
 // Helper for translated write access.
-private function translate_and_write_value forall 'width, 0 < 'width <= max_mem_access.
-  (vaddr : virtaddr, width : int('width), value : bits(8 * 'width), access : MemoryAccessType(mem_payload), access_info : AccessInfo, aq : bool, rl : bool, res : bool)
-  -> result(bool, ExecutionResult) = {
+private function translate_and_write_value forall 'width, 0 < 'width <= max_mem_access. (
+  vaddr : virtaddr,
+  width : int('width),
+  value : bits(8 * 'width),
+  access : MemoryAccessType(mem_payload),
+  access_info : AccessInfo,
+  aq : bool,
+  rl : bool,
+  res : bool,
+  is_unsplittable_page_straddle : bool,
+) -> result(bool, ExecutionResult) = {
 
   let eff_priv = access_info.eff_privilege;
 
@@ -282,6 +309,11 @@ private function translate_and_write_value forall 'width, 0 < 'width <= max_mem_
           Err(memory_exception(e, exc_vaddr, access_info))
         },
         Ok(_)  => Ok(false),
+      }
+    } else if is_unsplittable_page_straddle then {
+      match plat_page_straddle_exception {
+        AccessFault        => Err(memory_exception(E_SAMO_Access_Fault(), bits_of(vaddr), access_info)),
+        AlignmentException => Err(memory_exception(E_SAMO_Addr_Align(), bits_of(vaddr), access_info)),
       }
     } else match mem_write_ea(paddr, width, eff_priv, access, pbmt, aq, rl, res) {
       Err(exc_paddr, e) => {
@@ -348,7 +380,10 @@ function vmem_write_addr(vaddr, width, data, access, access_info, aq, rl, res) =
 
   let (in_page_bytes, next_page_bytes) = split_on_page_boundary(vaddr_bits, width);
 
-  let do_split_access = is_vmem_active(eff_priv) & next_page_bytes > 0 & not(res);
+  let is_splittable_access = is_vmem_active(eff_priv) & next_page_bytes > 0 & not(res);
+  let do_split_access = is_splittable_access & plat_page_straddles_can_be_split;
+  let is_unsplittable_page_straddle = is_splittable_access & not(plat_page_straddles_can_be_split);
+
   let lo_bytes = if do_split_access then in_page_bytes else width;
   let hi_bytes = width - lo_bytes;
 
@@ -359,7 +394,9 @@ function vmem_write_addr(vaddr, width, data, access, access_info, aq, rl, res) =
     let access_width = if next_page then hi_bytes else lo_bytes;
     if access_width > 0 then {
       let addr = transform_effective_address(Virtaddr(vaddr_bits + offset), access_info);
-      match translate_and_write_value(addr, access_width, data[8 * (offset + access_width) - 1 .. 8 * offset], access, access_info, aq, rl, res) {
+      match translate_and_write_value(addr, access_width, data[8 * (offset + access_width) - 1 .. 8 * offset],
+                                      access, access_info, aq, rl, res,
+                                      is_unsplittable_page_straddle) {
         Err(e) => return Err(e),
         Ok(s)  => write_success = write_success & s,
       }

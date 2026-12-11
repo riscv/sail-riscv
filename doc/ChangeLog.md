@@ -69,6 +69,9 @@ extensions in the RVA23 profiles.
   - The PMAs of a memory region can be optionally overridden for Svpbmt
     using `nc_overrides` (for `PBMT=NC`) and
     `io_overrides` (for `PBMT=IO`); see `extensions.Svpbmt`.
+  - The handling of misaligned accesses that straddle page-boundaries
+    (when virtual memory is active) can now be specified; see
+    `memory.misaligned.page_straddle`.
   - Which `CBIE` encodings `menvcfg`, `senvcfg` and `henvcfg` support can be
     specified, see `base.envcfg.menvcfg_legal_cbie`,
     `base.envcfg.senvcfg_legal_cbie` and `base.envcfg.henvcfg_legal_cbie`.

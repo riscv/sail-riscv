@@ -108,6 +108,10 @@ struct GlobalMisalignedExceptions = {
 // The handling of misaligned accesses before address translation.
 let plat_misaligned_access : GlobalMisalignedExceptions = config memory.misaligned.exceptions
 
+// The handling of page straddling accesses.
+let plat_page_straddles_can_be_split : bool = config memory.misaligned.page_straddle.allow_split
+let plat_page_straddle_exception : misaligned_exception  = config memory.misaligned.page_straddle.exception
+
 // Legal configurations for a CSR bit
 enum CSRBitConfig = {
   CSRBit_Writable,
