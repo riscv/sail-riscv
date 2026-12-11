@@ -1,5 +1,6 @@
 {
   "xlen": 64,
+  "isa_string": "rv64imafdcbvh_zic64b_zicbom_zicbop_zicboz_ziccamoa_ziccif_zicclsm_ziccrse_zicntr_zicond_zicsr_zifencei_zihintntl_zihintpause_zihpm_zimop_za128rs_za64rs_zawrs_zfa_zfhmin_zca_zcb_zcd_zcmop_zkt_zvbb_zve32f_zve32x_zve64d_zve64f_zve64x_zvfhmin_zvkt_zvl32b_zvl64b_zvl128b_ss1p13_ssccptr_sscofpmf_sscounterenw_ssnpm_ssstateen_sstc_sstvala_sstvecd_ssu64xl_supm_svade_svinval_svnapot_svpbmt_sha_shcounterenw_shgatpa_shtvala_shvsatpa_shvstvala_shvstvecd",
   "extensions": [
     // RVA23U64
     "M",
