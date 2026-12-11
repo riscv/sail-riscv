@@ -1042,6 +1042,9 @@
     "Zvkg": {
       "supported": true
     },
+    "Zvkgs": {
+      "supported": true
+    },
     "Zvkned": {
       "supported": true
     },
