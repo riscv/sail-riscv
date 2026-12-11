@@ -870,6 +870,10 @@ private function check_misc_extension_dependencies() -> bool = {
     valid = false;
     print_endline("The Zvfbfwma extension is enabled but either Zfbfmin or Zvfbfmin is disabled: supporting Zvfbfwma requires Zfbfmin and Zvfbfmin.")
   };
+  if (config extensions.Zvfbfa.supported : bool) & (not(hartSupports(Ext_Zve32f)) | not(config extensions.Zfbfmin.supported : bool)) then {
+    valid = false;
+    print_endline("The Zvfbfa extension is enabled but either Zve32f or Zfbfmin is disabled: supporting Zvfbfa requires Zve32f and Zfbfmin.")
+  };
   if (config extensions.Sstvala.supported : bool) then {
     if not(config extensions.S.supported : bool) then {
       valid = false;

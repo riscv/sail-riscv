@@ -31,6 +31,7 @@ function clause currentlyEnabled(Ext_V) = hartSupports(Ext_V) & (misa[V] == 0b1)
 
 function clause currentlyEnabled(Ext_Zvfh)    = hartSupports(Ext_Zvfh)     & currentlyEnabled(Ext_Zve32f) & currentlyEnabled(Ext_Zfhmin)
 function clause currentlyEnabled(Ext_Zvfhmin) = (hartSupports(Ext_Zvfhmin) & currentlyEnabled(Ext_Zve32f)) | currentlyEnabled(Ext_Zvfh)
+function clause currentlyEnabled(Ext_Zvfbfa)  = hartSupports(Ext_Zvfbfa)  & currentlyEnabled(Ext_Zve32f) & currentlyEnabled(Ext_Zfbfmin)
 
 let max_index_eew_exp : nat = config extensions.V.max_index_eew_exp
 
