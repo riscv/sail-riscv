@@ -122,6 +122,7 @@ macro(add_first_party_experimental_test name)
 endmacro()
 
 add_first_party_test("test_bf16_nan_boxing.S")
+add_first_party_test("test_vfwmaccbf16_vf.S")
 add_first_party_test("test_hello_world.c")
 add_first_party_test("test_max_pmp.c")
 add_first_party_test("test_minstret.S")
