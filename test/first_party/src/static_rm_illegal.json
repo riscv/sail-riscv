@@ -1,0 +1,7 @@
+{
+  "base": {
+    "reserved_behavior": {
+      "static_rm": "Static_RM_Illegal"
+    }
+  }
+}
