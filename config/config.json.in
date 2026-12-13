@@ -610,6 +610,10 @@
     // still not be available to User mode and Virtual User mode unless
     // `wfi_available_to_user_mode` is also `true`.
     "wfi_available_to_user_mode": false,
+    // Whether WFI always traps with an illegal-instruction exception when TW is set.
+    "wfi_always_illegal_when_tw_set": false,
+    // Whether WFI always traps with a virtual-instruction exception in VS-mode when VTW is set.
+    "wfi_always_virtual_when_vtw_set": false,
     // The maximum increment in the time CSR before a wait instruction
     // (e.g. WFI, WRS.NTO, WRS.STO) that is not a NOP expires its
     // wait. It is not possible to wait indefinitely.
