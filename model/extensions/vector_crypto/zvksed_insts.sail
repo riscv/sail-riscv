@@ -82,7 +82,7 @@ function clause execute ZVKSM4RTYPE(funct6, vs2, vd) = {
   let SEW             = get_sew();
   let LMUL_pow        = get_lmul_pow();
   let num_elem        = get_num_elem(LMUL_pow, SEW);
-  let scalar_emul_pow = zvk_scalar_emul_pow(7);
+  let scalar_emul_pow = zvk_scalar_emul_pow();
 
   // For .vs, vs2 is a scalar element group (EMUL=ceil(EGW/VLEN)); for .vv,
   // it is a vector group (LMUL), and overlap with vd is allowed.

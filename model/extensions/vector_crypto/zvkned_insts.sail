@@ -24,7 +24,7 @@ function clause execute VAESDF(funct6, vs2, vd) = {
   let SEW             = get_sew();
   let LMUL_pow        = get_lmul_pow();
   let num_elem        = get_num_elem(LMUL_pow, SEW);
-  let scalar_emul_pow = zvk_scalar_emul_pow(7);  // EGW=128 -> 2^7
+  let scalar_emul_pow = zvk_scalar_emul_pow();
 
   // For .vs, vs2 is a scalar element group (EMUL=ceil(EGW/VLEN)); for .vv,
   // it is a vector group (LMUL), and overlap with vd is allowed.
@@ -90,7 +90,7 @@ function clause execute VAESDM(funct6, vs2, vd) = {
   let SEW             = get_sew();
   let LMUL_pow        = get_lmul_pow();
   let num_elem        = get_num_elem(LMUL_pow, SEW);
-  let scalar_emul_pow = zvk_scalar_emul_pow(7);
+  let scalar_emul_pow = zvk_scalar_emul_pow();
 
   let valid_groups = if funct6 == ZVK_VAESDM_VS
                      then valid_disjoint_reg_groups(vs2, vd, scalar_emul_pow, LMUL_pow)
@@ -155,7 +155,7 @@ function clause execute VAESEF(funct6, vs2, vd) = {
   let SEW             = get_sew();
   let LMUL_pow        = get_lmul_pow();
   let num_elem        = get_num_elem(LMUL_pow, SEW);
-  let scalar_emul_pow = zvk_scalar_emul_pow(7);
+  let scalar_emul_pow = zvk_scalar_emul_pow();
 
   let valid_groups = if funct6 == ZVK_VAESEF_VS
                      then valid_disjoint_reg_groups(vs2, vd, scalar_emul_pow, LMUL_pow)
@@ -219,7 +219,7 @@ function clause execute VAESEM(funct6, vs2, vd) = {
   let SEW             = get_sew();
   let LMUL_pow        = get_lmul_pow();
   let num_elem        = get_num_elem(LMUL_pow, SEW);
-  let scalar_emul_pow = zvk_scalar_emul_pow(7);
+  let scalar_emul_pow = zvk_scalar_emul_pow();
 
   let valid_groups = if funct6 == ZVK_VAESEM_VS
                      then valid_disjoint_reg_groups(vs2, vd, scalar_emul_pow, LMUL_pow)
@@ -388,7 +388,7 @@ function clause execute VAESZ_VS(vs2, vd) = {
   let SEW             = get_sew();
   let LMUL_pow        = get_lmul_pow();
   let num_elem        = get_num_elem(LMUL_pow, SEW);
-  let scalar_emul_pow = zvk_scalar_emul_pow(7);
+  let scalar_emul_pow = zvk_scalar_emul_pow();
 
   // vd is a vector group (LMUL); vs2 is a scalar element group (EMUL).
   if not(valid_disjoint_reg_groups(vs2, vd, scalar_emul_pow, LMUL_pow))
