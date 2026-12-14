@@ -6,8 +6,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // =======================================================================================
 
-let rcidlen : range(1, 12) = config extensions.Ssqosid.rcid_length
-let mcidlen : range(1, 12) = config extensions.Ssqosid.mcid_length
+let rcidlen : range(0, 12) = config extensions.Ssqosid.rcid_length
+let mcidlen : range(0, 12) = config extensions.Ssqosid.mcid_length
 
 bitfield Srmcfg : xlenbits = {
   MCID  : 27 .. 16,

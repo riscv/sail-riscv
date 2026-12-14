@@ -3,6 +3,9 @@
 - Important issues addressed and bugs fixed:
   - https://github.com/riscv/sail-riscv/issues/2199: the RCID and MCID fields in `srmcfg` were swapped
 
+- Updates to the [configuration file](../config/config.json.in):
+  - `rcid_length` and `mcid_length` can be set to 0 to make the field read-only zero
+
 # Release notes for version 0.17.1
 
 This is a bug-fix release for the bug listed below.
