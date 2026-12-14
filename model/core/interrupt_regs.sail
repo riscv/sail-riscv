@@ -11,6 +11,12 @@
 register stimecmp  : bits(64)
 register vstimecmp : bits(64)
 
+// Each CSR has its own implementation-defined reset value from the configuration.
+function reset_sstc() -> unit = {
+  stimecmp  = config extensions.Sstc.stimecmp_reset_value : bits(64);
+  vstimecmp = config extensions.Sstc.vstimecmp_reset_value : bits(64);
+}
+
 // State and access functions for hgeie, hgeip, hvip, mip, hip, sip, mie,
 // hie, sie, medeleg, mideleg, hedeleg, hideleg, vsip and vsie.
 // These are surprisingly complex, especially SEIP which also breaks the

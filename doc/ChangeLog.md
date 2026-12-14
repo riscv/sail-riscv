@@ -3,6 +3,9 @@
 - Important issues addressed and bugs fixed:
   - https://github.com/riscv/sail-riscv/issues/2199: the RCID and MCID fields in `srmcfg` were swapped
 
+- Updates to the [configuration file](../config/config.json.in):
+  - The reset values of `stimecmp` and `vstimecmp` can now be specified independently.
+
 # Release notes for version 0.17.1
 
 This is a bug-fix release for the bug listed below.

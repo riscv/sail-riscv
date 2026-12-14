@@ -1375,7 +1375,15 @@
       "supported": true
     },
     "Sstc": {
-      "supported": true
+      "supported": true,
+      "stimecmp_reset_value": {
+        "len": 64,
+        "value": "0x0"
+      },
+      "vstimecmp_reset_value": {
+        "len": 64,
+        "value": "0x0"
+      }
     },
     // Enabling Shgatpa requires an `hgatp` SvNNx4 mode (under
     // `extensions.H.hgatp_modes`) for every SvNN mode supported in `satp`.

@@ -6,12 +6,20 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // =======================================================================================
 
-// Chip reset. This only does the minimum resets required by the RISC-V spec.
+// Reset of hart state whose reset values the Privileged ISA leaves unspecified.
+// Sstc timer-compare CSRs are first; mtimecmp, htimedelta, etc. can join later.
+function reset_reserved() -> unit = {
+  reset_sstc();
+}
+
+// Chip reset. This only does the minimum resets required by the RISC-V spec,
+// plus implementation-defined reset of unspecified state.
 function reset() -> unit = {
   // Come out of WFI/WRS.
   hart_state = HART_ACTIVE();
 
   reset_sys();
+  reset_reserved();
   reset_vmem();
 
   reset_elp(); // initialize Zicfilp expected landing pad
