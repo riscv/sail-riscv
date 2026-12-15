@@ -827,6 +827,24 @@ private function check_misc_extension_dependencies() -> bool = {
     valid = false;
     print_endline("The Zcd extension is enabled but D is disabled: supporting Zcd requires D.");
   };
+  if not(config extensions.Zca.supported : bool) then {
+    if (config extensions.Zcb.supported : bool) then {
+      valid = false;
+      print_endline("The Zcb extension is enabled but Zca is disabled: supporting Zcb requires Zca.");
+    };
+    if (config extensions.Zcd.supported : bool) then {
+      valid = false;
+      print_endline("The Zcd extension is enabled but Zca is disabled: supporting Zcd requires Zca.");
+    };
+    if (config extensions.Zcf.supported : bool) then {
+      valid = false;
+      print_endline("The Zcf extension is enabled but Zca is disabled: supporting Zcf requires Zca.");
+    };
+    if (config extensions.Zcmop.supported : bool) then {
+      valid = false;
+      print_endline("The Zcmop extension is enabled but Zca is disabled: supporting Zcmop requires Zca.");
+    };
+  };
 
   // See https://github.com/riscv/sail-riscv/issues/1508 for the next two checks.
   if (config extensions.Zabha.supported : bool) & not((config extensions.Zaamo.supported : bool) | (config extensions.A.supported : bool)) then {
@@ -836,6 +854,18 @@ private function check_misc_extension_dependencies() -> bool = {
   if (config extensions.Zacas.supported : bool) & not((config extensions.Zaamo.supported : bool) | (config extensions.A.supported : bool)) then {
     valid = false;
     print_endline("The Zacas extension is enabled but Zaamo and A are disabled: supporting Zacas requires Zaamo or A.");
+  };
+  if (config extensions.F.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
+    valid = false;
+    print_endline("The F extension is enabled but Zicsr is disabled: supporting F requires Zicsr.");
+  };
+  if (config extensions.Zicntr.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
+    valid = false;
+    print_endline("The Zicntr extension is enabled but Zicsr is disabled: supporting Zicntr requires Zicsr.");
+  };
+  if (config extensions.Zihpm.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
+    valid = false;
+    print_endline("The Zihpm extension is enabled but Zicsr is disabled: supporting Zihpm requires Zicsr.");
   };
   if (config extensions.Zfinx.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
     valid = false;
@@ -1160,6 +1190,10 @@ private function check_misc_extension_dependencies() -> bool = {
   if (config extensions.Smcdeleg.supported : bool) & not(config base.mcountinhibit.supported : bool) then {
     valid = false;
     print_endline("The Smcdeleg extension is enabled but `mcountinhibit` is disabled: supporting Smcdeleg requires `base.mcountinhibit.supported`.");
+  };
+  if (config extensions.Smcntrpmf.supported : bool) & not(config extensions.Zicntr.supported : bool) then {
+    valid = false;
+    print_endline("The Smcntrpmf extension is enabled but Zicntr is disabled: supporting Smcntrpmf requires Zicntr.");
   };
   if (config extensions.Sdtrig.supported : bool) then {
     if num_triggers == 0 then {
