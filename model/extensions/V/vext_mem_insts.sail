@@ -146,7 +146,8 @@ function clause execute VLSEGFFTYPE(nf, vm, rs1, width, vd) = {
   foreach (i from 0 to (num_elem - 1)) {
     if not(trimmed) then {
       if mask[i] == 0b1 then { // active segments
-        foreach (j from 0 to (nf - 1)) {
+        // Once a field faults, the rest of its segment is not accessed.
+        foreach (j from 0 to (nf - 1)) if not(trimmed) then {
           let elem_offset = (i * nf + j) * load_width_bytes;
           match vmem_read(rs1, to_bits_unsafe(xlen, elem_offset), load_width_bytes, Load(Vector), false, false, false) {
             Ok(elem) => write_single_element(load_width_bytes * 8, i, vregidx_offset(vd, to_bits_unsafe(5, j * EMUL_reg)), elem),
