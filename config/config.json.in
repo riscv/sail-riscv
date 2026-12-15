@@ -1511,9 +1511,8 @@
     },
     "Ssqosid": {
       "supported": true,
-      // These lengths should be between 1 and 12, inclusive.
-      // If Ssqosid is not supported, this should be left as 1
-      // (or any other legal value).
+      // These lengths should be between 0 and 12, inclusive.
+      // A length of 0 makes the field read-only zero.
       "rcid_length": 12,
       "mcid_length": 12
     },
