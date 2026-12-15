@@ -2,6 +2,7 @@
 
 - Important issues addressed and bugs fixed:
   - https://github.com/riscv/sail-riscv/issues/2199: the RCID and MCID fields in `srmcfg` were swapped
+  - https://github.com/riscv/sail-riscv/pull/2220: `vlseg<nf>e<eew>ff.v` kept reading a segment after one of its fields faulted, and could take a trigger breakpoint with `vl` already trimmed
 
 # Release notes for version 0.17.1
 
