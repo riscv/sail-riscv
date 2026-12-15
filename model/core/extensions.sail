@@ -363,40 +363,40 @@ function clause hartSupports(Ext_Zhinxmin) = config extensions.Zhinxmin.supporte
 // Minimum Vector Length Standard Extensions
 enum clause extension = Ext_Zvl32b
 mapping clause extensionName = Ext_Zvl32b <-> "zvl32b"
-function clause hartSupports(Ext_Zvl32b) = sizeof(vlen_exp) >= 5
+function clause hartSupports(Ext_Zvl32b) = sizeof(vlen_exp) >= 5 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl64b
 mapping clause extensionName = Ext_Zvl64b <-> "zvl64b"
-function clause hartSupports(Ext_Zvl64b) = sizeof(vlen_exp) >= 6
+function clause hartSupports(Ext_Zvl64b) = sizeof(vlen_exp) >= 6 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl128b
 mapping clause extensionName = Ext_Zvl128b <-> "zvl128b"
-function clause hartSupports(Ext_Zvl128b) = sizeof(vlen_exp) >= 7
+function clause hartSupports(Ext_Zvl128b) = sizeof(vlen_exp) >= 7 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl256b
 mapping clause extensionName = Ext_Zvl256b <-> "zvl256b"
-function clause hartSupports(Ext_Zvl256b) = sizeof(vlen_exp) >= 8
+function clause hartSupports(Ext_Zvl256b) = sizeof(vlen_exp) >= 8 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl512b
 mapping clause extensionName = Ext_Zvl512b <-> "zvl512b"
-function clause hartSupports(Ext_Zvl512b) = sizeof(vlen_exp) >= 9
+function clause hartSupports(Ext_Zvl512b) = sizeof(vlen_exp) >= 9 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl1024b
 mapping clause extensionName = Ext_Zvl1024b <-> "zvl1024b"
-function clause hartSupports(Ext_Zvl1024b) = sizeof(vlen_exp) >= 10
+function clause hartSupports(Ext_Zvl1024b) = sizeof(vlen_exp) >= 10 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl2048b
 mapping clause extensionName = Ext_Zvl2048b <-> "zvl2048b"
-function clause hartSupports(Ext_Zvl2048b) = sizeof(vlen_exp) >= 11
+function clause hartSupports(Ext_Zvl2048b) = sizeof(vlen_exp) >= 11 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl4096b
 mapping clause extensionName = Ext_Zvl4096b <-> "zvl4096b"
-function clause hartSupports(Ext_Zvl4096b) = sizeof(vlen_exp) >= 12
+function clause hartSupports(Ext_Zvl4096b) = sizeof(vlen_exp) >= 12 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl8192b
 mapping clause extensionName = Ext_Zvl8192b <-> "zvl8192b"
-function clause hartSupports(Ext_Zvl8192b) = sizeof(vlen_exp) >= 13
+function clause hartSupports(Ext_Zvl8192b) = sizeof(vlen_exp) >= 13 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl16384b
 mapping clause extensionName = Ext_Zvl16384b <-> "zvl16384b"
-function clause hartSupports(Ext_Zvl16384b) = sizeof(vlen_exp) >= 14
+function clause hartSupports(Ext_Zvl16384b) = sizeof(vlen_exp) >= 14 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl32768b
 mapping clause extensionName = Ext_Zvl32768b <-> "zvl32768b"
-function clause hartSupports(Ext_Zvl32768b) = sizeof(vlen_exp) >= 15
+function clause hartSupports(Ext_Zvl32768b) = sizeof(vlen_exp) >= 15 & vector_support_level >= Integer
 enum clause extension = Ext_Zvl65536b
 mapping clause extensionName = Ext_Zvl65536b <-> "zvl65536b"
-function clause hartSupports(Ext_Zvl65536b) = sizeof(vlen_exp) >= 16
+function clause hartSupports(Ext_Zvl65536b) = sizeof(vlen_exp) >= 16 & vector_support_level >= Integer
 // Vector Extensions for Embedded Processors
 enum clause extension = Ext_Zve32f
 mapping clause extensionName = Ext_Zve32f <-> "zve32f"
