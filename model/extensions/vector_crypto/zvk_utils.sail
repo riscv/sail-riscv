@@ -13,6 +13,10 @@ function zvk_valid_reg_overlap(rs : vregidx, rd : vregidx, emul_pow : int) -> bo
   (rs_int + reg_group_size <= rd_int) | (rd_int + reg_group_size <= rs_int)
 }
 
+// The 128-bit scalar element group (vs2) of the .vs instructions has
+// EMUL = ceil(128 / VLEN), independent of LMUL.
+function zvk_scalar_emul_pow() -> int = max(7 - vlen_exp, 0)
+
 function zvk_check_encdec(EGW : nat, EGS : nat1) -> bool = {
   let LMUL_pow = get_lmul_pow();
   let LMUL_times_VLEN = if LMUL_pow < 0 then vlen / (2 ^ abs_int(LMUL_pow)) else (2 ^ LMUL_pow) * vlen;
