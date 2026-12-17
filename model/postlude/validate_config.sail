@@ -855,6 +855,14 @@ private function check_misc_extension_dependencies() -> bool = {
     valid = false;
     print_endline("The Zacas extension is enabled but Zaamo and A are disabled: supporting Zacas requires Zaamo or A.");
   };
+  if (config extensions.Ziccamoa.supported : bool) & not((config extensions.Zaamo.supported : bool) | (config extensions.A.supported : bool)) then {
+    valid = false;
+    print_endline("The Ziccamoa extension is enabled but Zaamo and A are disabled: supporting Ziccamoa requires Zaamo or A.");
+  };
+  if (config extensions.Ziccamoc.supported : bool) & not(config extensions.Zacas.supported : bool) then {
+    valid = false;
+    print_endline("The Ziccamoc extension is enabled but Zacas is disabled: supporting Ziccamoc requires Zacas.");
+  };
   if (config extensions.F.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
     valid = false;
     print_endline("The F extension is enabled but Zicsr is disabled: supporting F requires Zicsr.");
@@ -1000,6 +1008,9 @@ private function check_misc_extension_dependencies() -> bool = {
     } else if (config extensions.Ssnpm.supported : bool) & not(config extensions.S.supported : bool) then {
       valid = false;
       print_endline("The Ssnpm extensions is enabled but supervisor mode (S) is disabled: supporting Ssnpm requires S.");
+    } else if (config extensions.Smnpm.supported : bool) & not(config extensions.U.supported : bool) then {
+      valid = false;
+      print_endline("The Smnpm extension is enabled but user mode (U) is disabled: supporting Smnpm requires U.");
     } else match (config memory.invalid_physical_address : option(xlenbits)) {
         None() => (),
         Some(inv_addr) => {

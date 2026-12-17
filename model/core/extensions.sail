@@ -684,7 +684,7 @@ function clause currentlyEnabled(Ext_Smmpm) = hartSupports(Ext_Smmpm)
 enum clause extension = Ext_Smnpm
 mapping clause extensionName = Ext_Smnpm <-> "smnpm"
 function clause hartSupports(Ext_Smnpm) = config extensions.Smnpm.supported : bool & (xlen == 64)
-function clause currentlyEnabled(Ext_Smnpm) = hartSupports(Ext_Smnpm)
+function clause currentlyEnabled(Ext_Smnpm) = hartSupports(Ext_Smnpm) & currentlyEnabled(Ext_U)
 // Machine-mode view of the state-enable extension
 enum clause extension = Ext_Smstateen
 mapping clause extensionName = Ext_Smstateen <-> "smstateen"
