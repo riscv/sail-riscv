@@ -248,7 +248,7 @@ function xtval_exception_value(e : ExceptionType, excinfo : xlenbits) -> option(
     E_Fetch_Access_Fault() => fetch_access_fault_writes_xtval,
     E_Fetch_Page_Fault() => fetch_page_fault_writes_xtval,
     E_Fetch_GPage_Fault() => fetch_guest_page_fault_writes_xtval,
-    E_Software_Check() => software_check_exception_writes_xtval,
+    E_Software_Check() => true,
     E_Hardware_Error() => hardware_error_exception_writes_xtval,
     E_U_EnvCall()  => false,
     E_S_EnvCall()  => false,
