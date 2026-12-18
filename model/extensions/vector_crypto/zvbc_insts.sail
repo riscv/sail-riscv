@@ -76,11 +76,13 @@ function clause execute VCLMUL_VX(vm, vs2, rs1, vd) = {
      not(valid_vm_src_overlap(vm, vs2, SEW))
   then return Illegal_Instruction();
 
+  assert(SEW == 64);
+
   let 'n = num_elem;
   let 'm = SEW;
 
   let vm_val  : bits('n) = read_vmask('n, vm, zvreg);
-  let rs1_val : bits('m) = get_scalar(rs1, SEW);
+  let rs1_val : bits('m) = zero_extend(X(rs1));
   let vd_val  : vector('n, bits('m)) = read_vreg('n, SEW, LMUL_pow, vd);
   let vs2_val : vector('n, bits('m)) = read_vreg('n, SEW, LMUL_pow, vs2);
 
@@ -166,11 +168,13 @@ function clause execute VCLMULH_VX(vm, vs2, rs1, vd) = {
      not(valid_vm_src_overlap(vm, vs2, SEW))
   then return Illegal_Instruction();
 
+  assert(SEW == 64);
+
   let 'n = num_elem;
   let 'm = SEW;
 
   let vm_val  : bits('n) = read_vmask('n, vm, zvreg);
-  let rs1_val : bits('m) = get_scalar(rs1, SEW);
+  let rs1_val : bits('m) = zero_extend(X(rs1));
   let vd_val  : vector('n, bits('m)) = read_vreg('n, SEW, LMUL_pow, vd);
   let vs2_val : vector('n, bits('m)) = read_vreg('n, SEW, LMUL_pow, vs2);
 
