@@ -890,6 +890,14 @@ function align_pc(addr : xlenbits) -> xlenbits = {
   else [addr with 1..0 = zeros()]
 }
 
+// "If the hardware platform specifies that no exceptions set mtval to a nonzero value, then mtval is read-only zero."
+function mtval_is_readonly_zero() -> bool =
+  not(illegal_instruction_writes_xtval | virtual_instruction_writes_xtval | software_breakpoint_writes_xtval | hardware_breakpoint_writes_xtval |
+      misaligned_load_writes_xtval | load_access_fault_writes_xtval | load_page_fault_writes_xtval | load_guest_page_fault_writes_xtval |
+      misaligned_samo_writes_xtval | samo_access_fault_writes_xtval | samo_page_fault_writes_xtval | samo_guest_page_fault_writes_xtval |
+      misaligned_fetch_writes_xtval | fetch_access_fault_writes_xtval | fetch_page_fault_writes_xtval | fetch_guest_page_fault_writes_xtval |
+      hardware_error_exception_writes_xtval | reserved_exceptions_write_xtval | hartSupports(Ext_Zicfiss) | hartSupports(Ext_Zicfilp))
+
 // auxiliary exception registers
 
 register mtval    : xlenbits

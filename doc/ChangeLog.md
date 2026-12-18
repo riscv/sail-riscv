@@ -6,6 +6,7 @@
 
 - Updates to the [configuration file](../config/config.json.in):
   - `rcid_length` and `mcid_length` can be set to 0 to make the field read-only zero
+  - `xtval_nonzero.software_check` was removed. Software-check exceptions now always write `xtval`.
 
 # Release notes for version 0.17.1
 
