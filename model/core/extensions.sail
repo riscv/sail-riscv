@@ -425,6 +425,10 @@ function clause hartSupports(Ext_Zvfbfmin) = config extensions.Zvfbfmin.supporte
 enum clause extension = Ext_Zvfbfwma
 mapping clause extensionName = Ext_Zvfbfwma <-> "zvfbfwma"
 function clause hartSupports(Ext_Zvfbfwma) = config extensions.Zvfbfwma.supported
+// Additional BF16 vector compute support
+enum clause extension = Ext_Zvfbfa
+mapping clause extensionName = Ext_Zvfbfa <-> "zvfbfa"
+function clause hartSupports(Ext_Zvfbfa) = config extensions.Zvfbfa.supported
 // Vector Extension for Half-Precision Floating-Point
 enum clause extension = Ext_Zvfh
 mapping clause extensionName = Ext_Zvfh <-> "zvfh"
@@ -794,6 +798,7 @@ function currentlyEnabled_measure(ext : extension) -> int =
     Ext_Zicfilp => 3, // > get_xLPE
     Ext_Zvbc => 3, // > Zve64x
     Ext_Zve64f => 3, // > Zve64x
+    Ext_Zvfbfa => 3, // > Zve32f, Zfbfmin
     Ext_Zvfbfmin => 3, // > Zve32f
     Ext_Zvkb => 3, // > Zvbb
     Ext_Zvknhb => 3, // > Zve64x
@@ -931,6 +936,7 @@ let extensions_ordered_for_isa_string = [
   Ext_Zve64x,
 
   // Zvfbf
+  Ext_Zvfbfa,
   Ext_Zvfbfmin,
   Ext_Zvfbfwma,
 
