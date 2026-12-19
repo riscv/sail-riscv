@@ -210,8 +210,13 @@ function clause execute C_LUI(imm, rd) = {
   ExecuteAs(UTYPE(res, rd, LUI))
 }
 
+private mapping c_lui_imm : bits(6) <-> string = {
+  forwards imm => hex_bits_20(sign_extend(imm)),
+  backwards hex_bits_20(imm) if sign_extend(imm[5 .. 0]) == imm => imm[5 .. 0],
+}
+
 mapping clause assembly = C_LUI(imm, rd)
-  <-> "c.lui" ^ spc() ^ reg_name(rd) ^ sep() ^ hex_bits_signed_6(imm)
+  <-> "c.lui" ^ spc() ^ reg_name(rd) ^ sep() ^ c_lui_imm(imm)
   when rd != sp & imm != 0b000000
 
 // *****************************************************************
