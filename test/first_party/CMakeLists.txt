@@ -149,6 +149,9 @@ add_first_party_override_test("test_event_counter.S" "misaligned_event.json")
 add_first_party_override_test("test_vs_ebreak_xtval_zero_gva.S" "software_breakpoint_xtval_zero.json")
 add_first_party_override_test("test_vs_ebreak_double_trap_xtval_zero_gva.S" "ssdbltrp_software_breakpoint_xtval_zero.json")
 add_first_party_override_test("test_mideleg_read_only_one.S" "mideleg_read_only_one.json")
+add_first_party_override_test("test_static_rm_illegal.S" "static_rm_illegal.json")
+add_first_party_test("test_static_rm_fatal_101.S")
+add_first_party_test("test_static_rm_fatal_110.S")
 
 add_first_party_experimental_test("test_zilx.S")
 
@@ -233,4 +236,9 @@ foreach(idx RANGE 0 ${test_last} 4)
     set_property(TEST "first_party_${arch}_${test_source}"
         PROPERTY LABELS TestAtBuildTime
     )
+    if(test_source MATCHES "^test_static_rm_fatal_.*\\.S$")
+        set_property(TEST "first_party_${arch}_${test_source}"
+            PROPERTY PASS_REGULAR_EXPRESSION "FAILURE: 1001"
+        )
+    endif()
 endforeach()
