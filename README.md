@@ -152,6 +152,7 @@ An experimental emulator in the Lean language is available, see its
 - Zimop extension for May-Be-Operations, v1.0
 - Zihintntl extension for Non-temporal Locality Hints, v1.0
 - Zihintpause extension for Pause Hint, v2.0
+- Zibi extension for conditional branches with immediate operands, v1.0
 - M extension for integer multiplication and division, v2.0
 - Zmmul extension for integer multiplication only, v1.0
 - A extension for atomic instructions, v2.1
@@ -238,7 +239,6 @@ An experimental emulator in the Lean language is available, see its
 
 The following unratified extensions are supported and can be enabled using the `--enable-experimental-extensions` flag:
 
-- Zibi extension for conditional branches with immediate operands, v0.6
 - Zilx extension for indexed integer load instructions, v0.1
 - Svukte extension for Address-Independent Latency of User-Mode Faults to Supervisor Addresses, v0.8
 - Zvabd extension for vector absolute difference, v0.9
