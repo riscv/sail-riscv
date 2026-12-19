@@ -1,0 +1,14 @@
+{
+  "memory": {
+    "misaligned": {
+      "exceptions": {
+        "amo": {
+          "Some": "AccessFault"
+        },
+        "lrsc": {
+          "None": null
+        }
+      }
+    }
+  }
+}
