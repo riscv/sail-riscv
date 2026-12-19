@@ -253,9 +253,8 @@ private function wait_is_nop(wr : WaitReason) -> bool =
 // it returns false. Equivalently, it returns whether the model is now
 // in a waiting state (HART_WAITING).
 //
-// * step_no: the current step number; this is maintained by by the
-//            non-Sail harness and is incremented when `try_step()`
-//            returns true.
+// * step_no: the current step number. The caller increments it when
+//            `try_step()` returns false.
 // * exit_wait: if true, and the model is waiting (HART_WAITING)
 //              then it will wake up (switch to HART_ACTIVE) and
 //              complete the WFI/WRS instruction, either successfully
@@ -407,8 +406,8 @@ function loop () : unit -> nat = {
   while not(htif_done) do {
     // This standalone loop always exits immediately out of waiting
     // states.
-    let stepped = try_step(step_no, true);
-    if stepped then {
+    let is_waiting = try_step(step_no, true);
+    if not(is_waiting) then {
       step_no = step_no + 1;
       if get_config_print_instr() then {
         print_step()
