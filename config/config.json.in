@@ -10,7 +10,7 @@
 // Sail compiler as a build artifact.  See the documentation (e.g. the
 // top-level README) on how to get the associated schema.
 {
-  "base": {
+@CONFIG_SCHEMA_LINE@  "base": {
     "xlen": @CONFIG__BASE__XLEN@,
     // Whether the base ISA is E, in which case accessing
     // x16-31 is reserved and in this implementation will
