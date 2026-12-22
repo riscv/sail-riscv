@@ -756,6 +756,7 @@ function currentlyEnabled_measure(ext : extension) -> int =
 
     Ext_F => 1, // > Zicsr
     Ext_S => 1, // > Zicsr
+    Ext_U => 1, // > Zicsr
     Ext_Zaamo => 1, // > A
     Ext_Zalrsc => 1, // > A
     Ext_Zca => 1, // > C
@@ -789,6 +790,7 @@ function currentlyEnabled_measure(ext : extension) -> int =
     Ext_Svukte => 3, // > Sv39
     Ext_Svvptc => 3, // > Sv39
     Ext_Svrsw60t59b => 3, // > Sv39
+    Ext_Zacas => 3, // > Zaamo
     Ext_Zcd => 3, // > D
     Ext_Zfhmin => 3, // > Zfh
     Ext_Zicfilp => 3, // > get_xLPE
@@ -799,6 +801,7 @@ function currentlyEnabled_measure(ext : extension) -> int =
     Ext_Zvknhb => 3, // > Zve64x
 
     Ext_H => 4, // > virtual_mem_supported
+    Ext_Ziccamoc => 4, // > Zacas
     Ext_Zve64d => 4, // > Zve64f
     Ext_Zvfbfwma => 4, // > Zvfbfmin
     Ext_Zvfh => 4, // > Zfhmin
