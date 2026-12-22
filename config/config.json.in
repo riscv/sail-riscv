@@ -759,6 +759,11 @@
       "supported": true,
       "mutable_misa": true
     },
+    // Packed-SIMD / DSP. Experimental: also gated by --enable-experimental-extensions.
+    "P": {
+      "supported": true,
+      "mutable_misa": true
+    },
     "S": {
       "supported": true,
       "mutable_misa": true,
