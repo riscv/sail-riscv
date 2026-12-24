@@ -572,6 +572,29 @@ function clear_mcontrol6_matches() -> unit = {
   }
 }
 
+// An instruction can perform multiple loads or stores (e.g. vector
+// loads), which should match triggers as if they all happened
+// individually. This is called before each of them, to drop the matches
+// left by the previous one in chains that did not fully match. Matches
+// on the instruction fetch are kept.
+function clear_partial_chain_matches() -> unit = {
+  if not(currentlyEnabled(Ext_Sdtrig)) then return ();
+
+  var chain_matched : bool = false;
+  foreach (i from num_triggers - 1 downto 0) {
+    match triggers[i] {
+      T_mcontrol6(t) =>
+        if not(t.chain) then chain_matched = is_some(t.match_info)
+        else if not(chain_matched) then match t.match_info {
+          Some(struct { mvariant = MControl_Fetch_Address, _ }) => (),
+          Some(struct { mvariant = MControl_Fetch_Data, _ })    => (),
+          _ => triggers[i] = T_mcontrol6({t with match_info = None()}),
+        },
+      _ => chain_matched = false,
+    }
+  }
+}
+
 // This function can be called multiple times during the execution of
 // an instruction, for progressively lower priority `before` triggers.
 function match_memory_trigger_before(priv : Privilege, payload : MemoryTriggerPayload, is_gva : bool) -> option(pending_trigger_info) = {
