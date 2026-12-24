@@ -1257,7 +1257,7 @@ mapping visg_mnemonic : visgfunct6 <-> string = {
 }
 
 mapping clause assembly = VISG(funct6, vm, vs2, simm, vd)
-  <-> visg_mnemonic(funct6) ^ spc() ^ vreg_name(vd) ^ sep() ^ vreg_name(vs2) ^ sep() ^ hex_bits_signed_5(simm) ^ maybe_vmask(vm)
+  <-> visg_mnemonic(funct6) ^ spc() ^ vreg_name(vd) ^ sep() ^ vreg_name(vs2) ^ sep() ^ hex_bits_5(simm) ^ maybe_vmask(vm)
 
 // ********************* OPIVI (Integer Merge Instruction) **********************
 union clause instruction = MASKTYPEI : (vregidx, bits(5), vregidx)
