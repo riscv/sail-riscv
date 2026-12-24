@@ -228,12 +228,8 @@ function should_inc_mcycle(priv : Privilege) -> bool =
 function should_inc_minstret(priv : Privilege) -> bool =
   mcountinhibit[IR] == 0b0 & counter_priv_filter_bit(minstretcfg, priv) == 0b0
 
-function clint_tick_clock() -> unit = {
-  if   should_inc_mcycle(cur_privilege)
-  then mcycle = mcycle + 1;
-
-  mtime  = mtime  + 1;
-}
+function clint_tick_clock() -> unit =
+  mtime  = mtime  + 1
 
 // Basic terminal character I/O.
 

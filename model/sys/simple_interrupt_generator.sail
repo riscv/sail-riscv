@@ -25,7 +25,7 @@ function sig_load(access, addr, width) = {
     then Ok(VERSION)
     else if paddr == plat_sig_base + SIG_PLATFORM_OFFSET
     then Ok(zeros())
-    else if paddr == plat_sig_base + SIG_GUEST_OFFSET & currentlyEnabled(Ext_H)
+    else if paddr == plat_sig_base + SIG_GUEST_OFFSET & hartSupports(Ext_H)
     then Ok(zeros())
     else Err(addr, accessFaultFromAccessType(access))
   }
@@ -56,7 +56,7 @@ function sig_store(addr, width, data) = {
       csr_write_callback(csr_name_map("mip"), read_mip(IncludePlatformInterrupts).bits);
 
       Ok(true)
-    } else if paddr == plat_sig_base + SIG_GUEST_OFFSET & currentlyEnabled(Ext_H)
+    } else if paddr == plat_sig_base + SIG_GUEST_OFFSET & hartSupports(Ext_H)
     then {
       let value = data[31];
       let guest = unsigned(data[5 .. 0]);
