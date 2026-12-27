@@ -130,7 +130,7 @@ function clause execute VLSEGFFTYPE(nf, vm, rs1, width, vd) = {
   let num_elem = get_num_elem(EMUL_pow, EEW);
   assert(num_elem > 0);
 
-  if illegal_vstart(VSTART_LOAD_STORE, num_elem, EMUL_pow)
+  if illegal_vstart(VSTART_FAULT_ONLY_FIRST, num_elem, EMUL_pow)
   then return Illegal_Instruction();
 
   let EMUL_reg = 2 ^ max(EMUL_pow, 0);

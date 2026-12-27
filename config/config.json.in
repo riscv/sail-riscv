@@ -748,6 +748,13 @@
           // exception when `vstart` is non-zero. This also governs instructions
           // from the Zvbb, Zvbc, Zvabd, Zvfbfmin, and Zvfbfwma extensions.
           "arith": true,
+          // Whether the fault-only-first loads (`vl<eew>ff.v` and the
+          // corresponding segment loads) raise an illegal instruction
+          // exception when `vstart` is non-zero. They reduce `vl` instead of
+          // reporting a trap on an element after the first, so a hart that
+          // never interrupts them part-way never produces a non-zero `vstart`
+          // for one.
+          "fault_only_first": false,
           // Whether the vector scalar move instructions (vmv.x.s, vmv.s.x,
           // vfmv.f.s and vfmv.s.f) raise an illegal instruction exception when
           // `vstart` is non-zero.

@@ -17,6 +17,7 @@ mapping maybe_vmask : string <-> bits(1) = {
 }
 
 let vstart_arith_zero_required : bool = config extensions.V.vstart.zero_required.arith
+let vstart_fault_only_first_zero_required : bool = config extensions.V.vstart.zero_required.fault_only_first
 let vstart_scalar_move_zero_required : bool = config extensions.V.vstart.zero_required.scalar_move
 
 // Returns true if the instruction should raise an illegal instruction
@@ -28,10 +29,17 @@ let vstart_scalar_move_zero_required : bool = config extensions.V.vstart.zero_re
 //                  is configurable via `extensions.V.vstart.zero_required.arith`.
 //
 // VSTART_LOAD_STORE  - Memory instructions (loads, stores, segment, indexed,
-//                  fault-only-first, whole-register, and mask load/store).
+//                  whole-register, and mask load/store).
 //                  Any in-bounds vstart is allowed since vstart is required
 //                  for trap resumption; only an out-of-bounds vstart (greater
 //                  than the largest element index) traps. Not configurable.
+//
+// VSTART_FAULT_ONLY_FIRST - Fault-only-first loads. These reduce vl instead of
+//                  reporting a trap on an element after the first, so a hart
+//                  that never interrupts them part-way never produces a
+//                  non-zero vstart for one and is permitted to trap on it,
+//                  see https://github.com/riscv/riscv-isa-manual/issues/3399
+//                  Configurable via `extensions.V.vstart.zero_required.fault_only_first`
 //
 // VSTART_SCALAR_MOVE - Scalar move instructions (vmv.x.s, vmv.s.x, vfmv.f.s,
 //                  vfmv.s.f). Both trapping and not trapping on a non-zero
@@ -61,10 +69,11 @@ function illegal_vstart(cls : vstart_class, num_elem : nat, EMUL_pow : int) -> b
   };
   match cls {
     // Out-of-bounds vstart traps per config, in-bounds non-zero traps per config.
-    VSTART_ARITH       => out_of_bounds | (vstart_arith_zero_required & vs != 0),
-    VSTART_LOAD_STORE  => out_of_bounds,
-    VSTART_SCALAR_MOVE => out_of_bounds | (vstart_scalar_move_zero_required & vs != 0),
-    VSTART_MANDATORY   => vs != 0
+    VSTART_ARITH            => out_of_bounds | (vstart_arith_zero_required & vs != 0),
+    VSTART_LOAD_STORE       => out_of_bounds,
+    VSTART_FAULT_ONLY_FIRST => out_of_bounds | (vstart_fault_only_first_zero_required & vs != 0),
+    VSTART_SCALAR_MOVE      => out_of_bounds | (vstart_scalar_move_zero_required & vs != 0),
+    VSTART_MANDATORY        => vs != 0
   }
 }
 
