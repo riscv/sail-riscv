@@ -46,7 +46,7 @@ function sireg_accessible(i : range(1, 6)) -> bool =
 function vsireg_accessible(i : range(1, 6)) -> bool =
   not(inVirtualPrivilege()) & indirect_reg_implemented(Vsireg, vsiselect, i)
 
-// Picks virtual vs illegal for a failed sireg* access from VS/VU.
+// Picks virtual vs illegal for a failed siselect/sireg* access from VS/VU.
 //
 // NOTE: "the hypervisor extension's usual rules for when to raise
 // a virtual-instruction exception (based on whether an instruction
@@ -54,14 +54,38 @@ function vsireg_accessible(i : range(1, 6)) -> bool =
 //
 // VS access is also virtual when vsiselect "holds a value that is
 // implemented at HS level but not at VS level".
-function is_sireg_exception_virtual(priv : Privilege) -> bool = {
-  // Smcdeleg with menvcfg.CDE = 1, selects 0x40 to 0x5F work in HS-mode but not in VS-mode
-  let hs_only = menvcfg[CDE] == 0b1 & unsigned(0x40) <= unsigned(vsiselect) & unsigned(vsiselect) <= unsigned(0x5F);
+
+function is_siselect_exception_virtual(priv : Privilege) -> bool = {
   match priv {
     VirtualUser       => is_csrind_enabled_by_mstateen0(),
-    VirtualSupervisor => is_csrind_enabled_by_mstateen0() & (not(is_csrind_enabled_by_hstateen0()) | hs_only),
+    VirtualSupervisor => is_csrind_enabled_by_mstateen0() & not(is_csrind_enabled_by_hstateen0()),
     _                 => false,
   }
+}
+
+function is_sireg_exception_virtual(priv : Privilege, _i : range(1, 6)) -> bool = {
+  match priv {
+    VirtualUser       => return is_csrind_enabled_by_mstateen0(),
+    VirtualSupervisor => (),
+    _                 => return false,
+  };
+
+  if not(is_csrind_enabled_by_mstateen0()) then return false;
+
+  if not(is_csrind_enabled_by_hstateen0()) then return true;
+
+  let vsiselect_val = unsigned(vsiselect);
+
+  // Range-specific cases of virtual exceptions being required in
+  // VS-mode for `sireg*` (really `vsireg*`) now follow.
+
+  if unsigned(0x40) <= vsiselect_val & vsiselect_val <= unsigned(0x5F) then {
+    // Smcdeleg with menvcfg.CDE = 1, selects 0x40 to 0x5F work in HS-mode but not in VS-mode
+    return menvcfg[CDE] == 0b1
+  };
+
+  // Otherwise the exception is not virtual.
+  false
 }
 
 // Machine indirect register select and alias CSRs
@@ -116,13 +140,13 @@ function clause is_CSR_accessible(0x255, _, _) = currentlyEnabled(Ext_Sscsrind) 
 function clause is_CSR_accessible(0x256, _, _) = currentlyEnabled(Ext_Sscsrind) & currentlyEnabled(Ext_H) & vsireg_accessible(5)
 function clause is_CSR_accessible(0x257, _, _) = currentlyEnabled(Ext_Sscsrind) & currentlyEnabled(Ext_H) & vsireg_accessible(6)
 
-function clause is_CSR_exception_virtual(0x150, priv, _) = is_sireg_exception_virtual(priv)
-function clause is_CSR_exception_virtual(0x151, priv, _) = is_sireg_exception_virtual(priv)
-function clause is_CSR_exception_virtual(0x152, priv, _) = is_sireg_exception_virtual(priv)
-function clause is_CSR_exception_virtual(0x153, priv, _) = is_sireg_exception_virtual(priv)
-function clause is_CSR_exception_virtual(0x155, priv, _) = is_sireg_exception_virtual(priv)
-function clause is_CSR_exception_virtual(0x156, priv, _) = is_sireg_exception_virtual(priv)
-function clause is_CSR_exception_virtual(0x157, priv, _) = is_sireg_exception_virtual(priv)
+function clause is_CSR_exception_virtual(0x150, priv, _) = is_siselect_exception_virtual(priv)
+function clause is_CSR_exception_virtual(0x151, priv, _) = is_sireg_exception_virtual(priv, 1)
+function clause is_CSR_exception_virtual(0x152, priv, _) = is_sireg_exception_virtual(priv, 2)
+function clause is_CSR_exception_virtual(0x153, priv, _) = is_sireg_exception_virtual(priv, 3)
+function clause is_CSR_exception_virtual(0x155, priv, _) = is_sireg_exception_virtual(priv, 4)
+function clause is_CSR_exception_virtual(0x156, priv, _) = is_sireg_exception_virtual(priv, 5)
+function clause is_CSR_exception_virtual(0x157, priv, _) = is_sireg_exception_virtual(priv, 6)
 
 // NOTE: "if mstateen0[60] = 1, a virtual-instruction exception is raised ... for
 // all attempts from VS-mode or VU-mode to directly access vsiselect or vsireg*".
