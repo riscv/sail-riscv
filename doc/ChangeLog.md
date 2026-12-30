@@ -3,6 +3,7 @@
 - Important issues addressed and bugs fixed:
   - https://github.com/riscv/sail-riscv/issues/2199: the RCID and MCID fields in `srmcfg` were swapped
   - https://github.com/riscv/sail-riscv/pull/2206: fixed scalar EMUL alignment and overlap checks for vector crypto `.vs` instructions while preserving legal `.vv` register overlap.
+  - https://github.com/riscv/sail-riscv/issues/2233: `mstatus.TVM` and `mstatus.MXR` are writable when S-mode is supported but virtual memory is not
 
 - Updates to the [configuration file](../config/config.json.in):
   - `rcid_length` and `mcid_length` can be set to 0 to make the field read-only zero
