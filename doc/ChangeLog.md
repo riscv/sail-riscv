@@ -7,6 +7,8 @@
 - Updates to the [configuration file](../config/config.json.in):
   - `rcid_length` and `mcid_length` can be set to 0 to make the field read-only zero
   - `xtval_nonzero.software_check` was removed. Software-check exceptions now always write `xtval`.
+  - Whether SGEIE in `hie` and `mie` is writable when GEILEN is 0 can now be
+    specified; see `extensions.H.sgeie_writable_when_geilen_zero`.
 
 # Release notes for version 0.17.1
 

@@ -149,6 +149,8 @@ add_first_party_override_test("test_event_counter.S" "misaligned_event.json")
 add_first_party_override_test("test_vs_ebreak_xtval_zero_gva.S" "software_breakpoint_xtval_zero.json")
 add_first_party_override_test("test_vs_ebreak_double_trap_xtval_zero_gva.S" "ssdbltrp_software_breakpoint_xtval_zero.json")
 add_first_party_override_test("test_mideleg_read_only_one.S" "mideleg_read_only_one.json")
+add_first_party_override_test("test_sgeie_read_only_zero_geilen_zero.S" "sgeie_read_only_zero_geilen_zero.json")
+add_first_party_override_test("test_sgeie_writable_geilen_zero.S" "sgeie_writable_geilen_zero.json")
 
 add_first_party_experimental_test("test_zilx.S")
 

@@ -45,6 +45,9 @@ let plat_mideleg_read_only_one_bits : xlenbits = config base.mideleg.read_only_o
 // is writable.
 let plat_hedeleg_zero_writable : bool = config extensions.H.hedeleg_zero_writable
 
+// Whether SGEIE in `hie` and `mie` is writable when GEILEN is 0.
+let plat_sgeie_writable_when_geilen_zero : bool = config extensions.H.sgeie_writable_when_geilen_zero
+
 // Cache block size is 2^cache_block_size_exp. Max is `max_mem_access` (4096)
 // because this model performs `cbo.zero` with a single write, and the behaviour
 // with cache blocks larger than a page is not clearly defined.

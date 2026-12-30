@@ -64,7 +64,6 @@ private function supported_interrupts_mask(i : Minterrupts) -> Minterrupts =
       SEI   = bool_to_bit(plat_has_sei),
       SSI   = bool_to_bit(plat_has_ssi),
       STI   = bool_to_bit(plat_has_sti),
-      SGEI  = bool_to_bit(geilen > 0),
       LCOFI = if currentlyEnabled(Ext_Sscofpmf) then 0b1 else 0b0,
     ].bits & i.bits
   )
@@ -102,7 +101,12 @@ private function legalize_mip(o : Minterrupts, v : xlenbits) -> Minterrupts = {
   ])
 }
 
-private function legalize_mie(o : Minterrupts, v : xlenbits) -> Minterrupts = {
+private function sgeie_writable(d : Minterrupts) -> bool =
+  currentlyEnabled(Ext_H)
+  & d[SGEI] == 0b1
+  & (geilen > 0 | plat_sgeie_writable_when_geilen_zero)
+
+private function legalize_mie(o : Minterrupts, d : Minterrupts, v : xlenbits) -> Minterrupts = {
   let v = Mk_Minterrupts(v);
   supported_interrupts_mask([o with
     LCOFI = if currentlyEnabled(Ext_Sscofpmf) then v[LCOFI] else 0b0,
@@ -112,7 +116,7 @@ private function legalize_mie(o : Minterrupts, v : xlenbits) -> Minterrupts = {
     SEI  = if currentlyEnabled(Ext_S) then v[SEI] else 0b0,
     STI  = if currentlyEnabled(Ext_S) then v[STI] else 0b0,
     SSI  = if currentlyEnabled(Ext_S) then v[SSI] else 0b0,
-    SGEI = if currentlyEnabled(Ext_H) then v[SGEI] else 0b0,
+    SGEI = if sgeie_writable(d) then v[SGEI] else 0b0,
     VSEI = if currentlyEnabled(Ext_H) then v[VSEI] else 0b0,
     VSTI = if currentlyEnabled(Ext_H) then v[VSTI] else 0b0,
     VSSI = if currentlyEnabled(Ext_H) then v[VSSI] else 0b0,
@@ -318,7 +322,7 @@ function update_mip_for_misa() = {
 }
 
 function update_mie_for_misa() = {
-  mie = legalize_mie(mie, mie.bits);
+  mie = legalize_mie(mie, mideleg, mie.bits);
   csr_write_callback(csr_name_map("mie"), mie.bits);
 }
 
@@ -344,12 +348,20 @@ function clause read_CSR(0x302) = medeleg.bits[xlen - 1 .. 0]
 function clause read_CSR(0x312 if xlen == 32) = medeleg.bits[63 .. 32]
 function clause read_CSR(0x303) = mideleg.bits
 
-function clause write_CSR(0x304, value) = { mie = legalize_mie(mie, value); Ok(mie.bits) }
+function clause write_CSR(0x304, value) = { mie = legalize_mie(mie, mideleg, value); Ok(mie.bits) }
 function clause write_CSR(0x344, value) = { write_mip(value); Ok(read_mip(IncludePlatformInterrupts).bits) }
 function clause write_CSR((0x302, value) if xlen == 64) = { medeleg = legalize_medeleg(medeleg, value); Ok(medeleg.bits) }
 function clause write_CSR((0x302, value) if xlen == 32) = { medeleg = legalize_medeleg(medeleg, medeleg.bits[63 .. 32] @ value); Ok(medeleg.bits[31 .. 0]) }
 function clause write_CSR((0x312, value) if xlen == 32) = { medeleg = legalize_medeleg(medeleg, value @ medeleg.bits[31 .. 0]); Ok(medeleg.bits[63 .. 32]) }
-function clause write_CSR(0x303, value) = { mideleg = legalize_mideleg(mideleg, value); Ok(mideleg.bits) }
+function clause write_CSR(0x303, value) = {
+  mideleg = legalize_mideleg(mideleg, value);
+  // SGEIE in mie is read-only zero while mideleg.SGEI is zero.
+  if not(sgeie_writable(mideleg)) & mie[SGEI] == 0b1 then {
+    mie[SGEI] = 0b0;
+    csr_write_callback(csr_name_map("mie"), mie.bits);
+  };
+  Ok(mideleg.bits)
+}
 
 // mideleg is not reset, but its configured read-only-one bits must
 // read as one at startup.
@@ -369,10 +381,10 @@ private function legalize_hvip(h : Minterrupts, v : xlenbits) -> Minterrupts = {
   ]
 }
 
-private function legalize_hie(m : Minterrupts, v : xlenbits) -> Minterrupts = {
+private function legalize_hie(m : Minterrupts, d : Minterrupts, v : xlenbits) -> Minterrupts = {
   let v = Mk_Minterrupts(v);
   supported_interrupts_mask([m with
-    SGEI = v[SGEI],
+    SGEI = if sgeie_writable(d) then v[SGEI] else 0b0,
     VSEI = v[VSEI],
     VSTI = v[VSTI],
     VSSI = v[VSSI],
@@ -433,7 +445,7 @@ function clause write_CSR(0x645, value) = {
 
   Ok(hvip.bits)
 }
-function clause write_CSR(0x604, value) = { mie = legalize_hie(mie, value); Ok(lower_mie_to_hie(mie).bits) }
+function clause write_CSR(0x604, value) = { mie = legalize_hie(mie, mideleg, value); Ok(lower_mie_to_hie(mie).bits) }
 function clause write_CSR(0x644, value) = { mip = legalize_hip(mip, value); Ok(lower_mip_to_hip(read_mip(IncludePlatformInterrupts)).bits) }
 
 // hedeleg is writable only for the synchronous exceptions that may be

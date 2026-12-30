@@ -1,0 +1,16 @@
+{
+  "base": {
+    "mideleg": {
+      "delegatable_bits": {
+        "len": "xlen",
+        "value": "0x3222"
+      }
+    }
+  },
+  "extensions": {
+    "H": {
+      "geilen": 0,
+      "sgeie_writable_when_geilen_zero": true
+    }
+  }
+}
