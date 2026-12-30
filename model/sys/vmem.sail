@@ -295,7 +295,7 @@ function clause read_CSR(0x180) = if inVirtualPrivilege() then vsatp else satp
 function clause write_CSR(0x180, value) =
   if inVirtualPrivilege()
   then { vsatp = legalize_satp(architecture(cur_privilege), true,  vsatp, value); Ok(vsatp) }
-  else { satp  = legalize_satp(architecture(Supervisor),    false, satp,  value); Ok(satp)  }
+  else { satp  = legalize_satp(architecture(cur_privilege), false, satp,  value); Ok(satp)  }
 
 // ----------------
 // Fields of SATP
@@ -331,6 +331,7 @@ private function satp_mode(priv : Privilege) -> SATPMode = {
 // vsatp only applies when V=1, so every caller guards on a virtual privilege
 // and there is no Machine case to handle here.
 private function vsatp_mode() -> SATPMode = {
+  assert(currentlyEnabled(Ext_H));
   let arch = architecture(VirtualSupervisor);
   let mbits : satp_mode = match arch {
     RV64 => { assert(xlen >= 64); Mk_Satp64(vsatp)[Mode] },
@@ -348,6 +349,7 @@ private function vsatp_mode() -> SATPMode = {
 // G-stage translation only happens when V=1, so as for vsatp_mode() there is
 // no Machine case.
 private function hgatp_mode() -> HGATPMode = {
+  assert(currentlyEnabled(Ext_H));
   let arch = architecture(Supervisor);
   let mbits : hgatp_mode = match arch {
     RV64 => { assert(xlen >= 64); Mk_Hgatp64(hgatp)[Mode] },
