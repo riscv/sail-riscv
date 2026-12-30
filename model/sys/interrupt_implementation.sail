@@ -45,10 +45,3 @@ function get_mtime() -> bits(64) =
 
 function get_hart_mtimecmp() -> bits(64) =
   if plat_have_clint then clint_get_hart_mtimecmp() else zeros()
-
-function tick_clock() -> unit = {
-  if   should_inc_mcycle(cur_privilege)
-  then mcycle = mcycle + 1;
-
-  clint_tick_clock()
-}
