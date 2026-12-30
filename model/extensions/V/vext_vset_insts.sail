@@ -82,12 +82,23 @@ let vl_use_ceil : bool = config extensions.V.vl_use_ceil
 private function calculate_new_vl(AVL : xlenbits, VLMAX : range(1, vlen)) -> range(0, vlen) = {
   let AVL = unsigned(AVL);
   // See "Constraints on Setting vl" in the vector spec.
-  if AVL <= VLMAX then AVL
-  else if AVL < 2 * VLMAX then {
-    // If VLMAX < AVL < 2 * VLMAX then we can use any value
-    // such that ceil(AVL / 2) <= vl <= VLMAX. Here we provide
-    // two options: ceil(AVL / 2) or VLMAX.
-    if vl_use_ceil then (AVL + 1) / 2 else VLMAX
+  if AVL <= VLMAX
+  then AVL
+  else if AVL < 2 * VLMAX
+  then match supported_egsmax_exp {
+    None() => {
+      // If VLMAX < AVL < 2 * VLMAX then we can use any value
+      // such that ceil(AVL / 2) <= vl <= VLMAX. Here we provide
+      // two options: ceil(AVL / 2) or VLMAX.
+      if vl_use_ceil then (AVL + 1) / 2 else VLMAX
+    },
+    Some(_) => {
+      // When element group instructions are present and AVL > VLMAX,
+      // the value of vl must be set to either VLMAX or a positive
+      // integer multiple of EGSMAX, where EGSMAX is the largest EGS
+      // supported by the implementation.  Here we just set it to VLMAX.
+      VLMAX
+    },
   } else VLMAX
 }
 

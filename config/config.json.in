@@ -733,6 +733,12 @@
         // "Vstart_Ignore"  - treat as a no-op, the instruction writes nothing.
         "vstart_out_of_bounds": "Vstart_Illegal"
       },
+      // When the application vector length (AVL) is in the range
+      // VLMAX < AVL < 2 * VLMAX, the `vset*` instructions can set `vl` to
+      // be `ceil(AVL/2)` (if `"vl_use_ceil"` is true), or VLMAX
+      // (otherwise).  Note that this does not apply if any vector extensions
+      // that specify a element group size (EGS) are supported; in that case,
+      // `vl` is set to VLMAX.
       "vl_use_ceil": false,
       // The maximum index EEW for indexed vector addressing mode, as
       // a power of 2.  This must be at least 3 but must not exceed

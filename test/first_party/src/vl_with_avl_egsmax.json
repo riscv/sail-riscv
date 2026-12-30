@@ -1,0 +1,8 @@
+{
+  "extensions": {
+    "V": {
+      "vlen_exp": 8,
+      "vl_use_ceil": true
+    }
+  }
+}

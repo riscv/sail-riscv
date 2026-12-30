@@ -28,6 +28,10 @@ function init_model(config_filename : string) -> unit = {
                              then "Default config"
                              else "Config in " ^ config_filename)
                              ^ " is invalid.");
+
+  // Initialize EGSMAX for the supported vector extensions.
+  set_supported_egsmax(extensions_with_element_group_size);
+
   reset();
 }
 

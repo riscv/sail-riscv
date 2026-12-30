@@ -1023,3 +1023,39 @@ let extensions_ordered_for_isa_string = [
   // Debug extensions
   Ext_Sdtrig,
 ]
+
+// Computing the `vl` from an `AVL` for a vector extension has to
+// account for EGSMAX, which is the largest EGS (element group size,
+// which must be a power-of-two) supported by the implementation. Each
+// vector crypto instruction that operates on element groups
+// explicitly specifies this parameter.  This list specifies an
+// extension with its EGS specified as the exponent of 2.
+
+type egs_exp = range(1, 3)
+
+let extensions_with_element_group_size : list((extension, egs_exp)) = [|
+  (Ext_Zvkned, 2),
+  (Ext_Zvknha, 2),
+  (Ext_Zvknhb, 2),
+  (Ext_Zvkg  , 2),
+  (Ext_Zvksed, 2),
+  (Ext_Zvksh , 3),
+|]
+
+register supported_egsmax_exp : option(egs_exp) = None()
+
+// This function should be called on startup.
+function set_supported_egsmax(exts : list((extension, egs_exp))) -> unit =
+  match (supported_egsmax_exp, exts) {
+    (_, [||]) => (),
+    (None(), (ext, egs_exp) :: rest) => {
+      if hartSupports(ext)
+      then supported_egsmax_exp = Some(egs_exp);
+      set_supported_egsmax(rest)
+    },
+    (Some(egsmax_exp), (ext, egs_exp) :: rest) => {
+      if hartSupports(ext) & egsmax_exp < egs_exp
+      then supported_egsmax_exp = Some(egs_exp);
+      set_supported_egsmax(rest)
+    },
+  }
