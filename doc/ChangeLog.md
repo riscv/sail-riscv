@@ -1,6 +1,7 @@
 # Release notes for the next version
 
 - Important issues addressed and bugs fixed:
+  - https://github.com/riscv/sail-riscv/pull/2234: chained `mcontrol6` triggers could fire on a vector load or store when different elements matched each trigger in the chain
   - https://github.com/riscv/sail-riscv/issues/2199: the RCID and MCID fields in `srmcfg` were swapped
   - https://github.com/riscv/sail-riscv/pull/2206: fixed scalar EMUL alignment and overlap checks for vector crypto `.vs` instructions while preserving legal `.vv` register overlap.
 

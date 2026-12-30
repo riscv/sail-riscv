@@ -187,6 +187,8 @@ function vmem_read_addr(vaddr, width, access, access_info, aq, rl, res) = {
   // Other AMOs currently don't go through `vmem_utils` functions.
   assert(res == is_load_reserved(access));
 
+  clear_partial_chain_matches();
+
   // Trigger address matches have higher priority than Load/SAMO
   // misaligned exceptions and data memory protection faults. Trigger
   // matching is done on the current privilege and not on the
@@ -308,6 +310,8 @@ val vmem_write_addr : forall 'width, is_mem_width('width).
 function vmem_write_addr(vaddr, width, data, access, access_info, aq, rl, res) = {
   // Other AMOs currently don't go through `vmem_utils` functions.
   assert(res == is_store_conditional(access));
+
+  clear_partial_chain_matches();
 
   // The spec leaves UNSPECIFIED whether memory triggers match if the
   // access is a failing StoreConditional; this implementation _does_
