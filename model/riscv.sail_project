@@ -637,10 +637,11 @@ postlude {
 
 unit_tests {
   after postlude
-  requires prelude, core, sys, exceptions, postlude
+  requires prelude, core, sys, exceptions, postlude, Zca
 
   files
     unit_tests/test_mstatus.sail,
+    unit_tests/test_assembly.sail,
 }
 
 main {
