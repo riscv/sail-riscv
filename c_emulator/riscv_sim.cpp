@@ -808,6 +808,9 @@ InitResult init_model(
     write_dtb_to_rom(model, opts.dtb_file, elf_info);
   }
 
+  // Attach devices.
+  model.validate_and_attach_devices();
+
   entry = run_info.rvfi.has_value() ? rvfi_handler::get_entry()
                                     : load_sail(opts, model, opts.elfs[0], /*main_file=*/true, elf_info);
 
@@ -840,6 +843,10 @@ InitResult init_model(
 
   model.set_elf_symbols(std::move(elf_info.symbols));
   model.init_sail(entry, opts.config_file.c_str(), elf_info.htif_tohost_address);
+
+  if (!model.attach_htif_device(elf_info.htif_tohost_address)) {
+    return InitResult::ExitFailure;
+  }
 
   run_info.init_end = steady_clock::now();
 

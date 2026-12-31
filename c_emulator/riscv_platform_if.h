@@ -11,6 +11,7 @@ class Model;
 struct zMemoryAccessTypezIEmem_payloadz5zK;
 struct zPTW_Error;
 struct zz5vecz8z5unionz0zzoptionzzIRTLB_EntryzzKz9;
+struct ztuple_z8z5boolzCz0z5sbv64z9;
 
 enum zPrivilege : int;
 enum zTranslationStage : int;
@@ -106,6 +107,19 @@ public:
   virtual unit cancel_reservation(unit);
 
   virtual bool valid_reservation(unit);
+
+  // MMIO devices
+  virtual bool within_platform_mmio(sbits addr, int64_t width);
+  virtual hart::ztuple_z8z5boolzCz0z5sbv64z9 platform_mmio_read(sbits hartid, sbits addr, int64_t width);
+  virtual bool platform_mmio_write(sbits hartid, sbits addr, int64_t width, sbits data);
+
+  virtual uint64_t clint_get_mtime(unit);
+  virtual uint64_t clint_get_hart_mtimecmp(unit);
+  virtual bool clint_machine_software_interrupt_pending(unit);
+  virtual unit clint_tick_clock(unit);
+
+  virtual bool htif_done(unit);
+  virtual uint64_t htif_exit_code(unit);
 
   virtual unit plat_term_write(mach_bits);
 

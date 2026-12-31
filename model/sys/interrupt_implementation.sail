@@ -32,7 +32,7 @@ function guest_external_interrupts_pending() -> xlenbits =
   else zeros()
 
 function machine_software_interrupt_pending() -> bits(1) =
-  (if plat_have_clint then clint_machine_software_interrupt_pending() else 0b0)
+  (if plat_have_clint then bool_bit(clint_machine_software_interrupt_pending()) else 0b0)
   | (if plat_have_sig then sig_machine_software_interrupt_pending() else 0b0)
 
 function supervisor_software_interrupt_pending() -> bits(1) =

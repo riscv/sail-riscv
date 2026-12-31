@@ -9,6 +9,10 @@
 #include <set>
 #include <vector>
 
+#include "common_utils.h"
+#include "devices/clint.h"
+#include "devices/devices.h"
+#include "devices/htif.h"
 #include "sail.h"
 #include "sail_riscv_model.h"
 
@@ -27,6 +31,7 @@ public:
   using PTW_Error = hart::zPTW_Error;
   using TranslationStage = hart::zTranslationStage;
   using TLB = hart::zz5vecz8z5unionz0zzoptionzzIRTLB_EntryzzKz9;
+  using MMIO_Read_Result = hart::ztuple_z8z5boolzCz0z5sbv64z9;
   using Event = hart::zEvent;
   using EventSelector = uint64_t;
   using HpmIdx = int64_t;
@@ -84,6 +89,8 @@ public:
   // access to model configuration
 
   bool config_is_valid();
+  bool validate_and_attach_devices();
+  bool attach_htif_device(const std::optional<uint64_t> &htif_tohost_address);
   bool dtb_within_configured_pma_memory(uint64_t addr, uint64_t size);
   std::vector<MemoryRegion> memory_regions() const;
   std::vector<MemoryRegion> main_memory_regions() const;
@@ -107,6 +114,7 @@ public:
   void tick_clock();
   bool try_step(int64_t step_no, bool exit_wait);
 
+  Architecture arch() const;
   int64_t xlen() const;
   int64_t flen() const;
   int64_t vlen() const;
@@ -138,6 +146,9 @@ public:
 
   friend class rvfi_handler;
   friend class rvfi_callbacks;
+
+  // device support
+  unit print_log(const_sail_string s) override;
 
 private:
   // Internal functions.
@@ -200,6 +211,20 @@ private:
   unit cancel_reservation(unit) override;
   bool valid_reservation(unit) override;
 
+  // MMIO devices
+
+  bool within_platform_mmio(sbits addr, int64_t width) override;
+  MMIO_Read_Result platform_mmio_read(sbits hartid, sbits addr, int64_t width) override;
+  bool platform_mmio_write(sbits hartid, sbits addr, int64_t width, sbits data) override;
+
+  uint64_t clint_get_mtime(unit) override;
+  uint64_t clint_get_hart_mtimecmp(unit) override;
+  bool clint_machine_software_interrupt_pending(unit) override;
+  unit clint_tick_clock(unit) override;
+
+  bool htif_done(unit) override;
+  uint64_t htif_exit_code(unit) override;
+
   // Events
   std::string name_of_event(Event ev);
   bool validate_event_selectors(unit) override;
@@ -213,7 +238,6 @@ private:
 
   unit print_string(const_sail_string prefix, const_sail_string msg) override;
 
-  unit print_log(const_sail_string s) override;
   unit print_log_instr(const_sail_string s, uint64_t pc) override;
   unit print_step(unit) override;
 
@@ -288,4 +312,9 @@ private:
 
   // Trace log file
   FILE *m_trace_log = stdout;
+
+  // Devices
+  std::unique_ptr<bus_t> bus;
+  std::optional<std::shared_ptr<CLINT>> clint;
+  std::optional<std::shared_ptr<HTIF>> htif;
 };

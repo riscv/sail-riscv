@@ -191,10 +191,9 @@ and [simple_interrupt_generator_regs.sail](../model/sys/simple_interrupt_generat
 This enables testing the model with external interrupts, as described in
 its [documentation](SimpleInterruptGenerator.md).
 
-[platform.sail](../model/sys/platform.sail) implements other
-platform-specific functionality for the model. It contains the CLINT
-local interrupt controller, and the MMIO interfaces to the clock,
-timer and terminal devices.
+[platform.sail](../model/sys/platform.sail) contains the MMIO
+interfaces to the CLINT local interrupt controller, the HTIF device
+and the simple interrupt generator (or SIG).
 
 [interrupt_implementation.sail](../model/sys/interrupt_implementation.sail)
 implements the interface defined in

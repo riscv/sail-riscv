@@ -176,6 +176,43 @@ unit PlatformInterface::dispatch_events(unit) {
   return UNIT;
 }
 
+bool PlatformInterface::within_platform_mmio(sbits, int64_t) {
+  return false;
+}
+
+hart::ztuple_z8z5boolzCz0z5sbv64z9 PlatformInterface::platform_mmio_read(sbits, sbits, int64_t) {
+  sbits data{};
+  return {false, data};
+}
+
+bool PlatformInterface::platform_mmio_write(sbits, sbits, int64_t, sbits) {
+  return false;
+}
+
+uint64_t PlatformInterface::clint_get_mtime(unit) {
+  return 0;
+}
+
+uint64_t PlatformInterface::clint_get_hart_mtimecmp(unit) {
+  return 0;
+}
+
+bool PlatformInterface::clint_machine_software_interrupt_pending(unit) {
+  return false;
+}
+
+unit PlatformInterface::clint_tick_clock(unit) {
+  return UNIT;
+}
+
+bool PlatformInterface::htif_done(unit) {
+  return false;
+}
+
+uint64_t PlatformInterface::htif_exit_code(unit) {
+  return 0;
+}
+
 unit PlatformInterface::plat_term_write(mach_bits) {
   return UNIT;
 }

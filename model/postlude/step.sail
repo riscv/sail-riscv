@@ -404,7 +404,7 @@ function try_step(step_no : nat, exit_wait : bool) -> bool = {
 function loop () : unit -> nat = {
   var i : nat = 0;
   var step_no : nat = 0;
-  while not(htif_done) do {
+  while not(htif_done()) do {
     // This standalone loop always exits immediately out of waiting
     // states.
     let stepped = try_step(step_no, true);
@@ -416,7 +416,7 @@ function loop () : unit -> nat = {
       sail_end_cycle()
     };
 
-    if not(htif_done) then {
+    if not(htif_done()) then {
       // update time
       i = i + 1;
       if i == plat_insns_per_tick then {
@@ -426,7 +426,7 @@ function loop () : unit -> nat = {
     }
   };
 
-  let exit_val = unsigned(htif_exit_code);
+  let exit_val = unsigned(htif_exit_code());
   if exit_val == 0
     then print_endline("SUCCESS")
     else print_int("FAILURE: ", exit_val);
