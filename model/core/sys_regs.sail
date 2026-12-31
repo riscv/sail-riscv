@@ -1334,12 +1334,28 @@ function legalize_satp(
   prev_value : xlenbits,
   written_value : xlenbits,
 ) -> xlenbits = {
+  // Note that the legalization below allows Bare-mode satp with non-zero
+  // values for PPN and ASID.  These values and their effect are UNSPECIFIED
+  // according to the spec.
+  //
   // vsatp.PPN points into guest-physical, not real physical, address
   // space. It is the root of the VS-stage page table, which is itself
   // G-stage translated before touching real memory. So it must not be
   // masked to physaddr_bits, which only bounds real physical memory.
   if xlen == 32 then {
     let s = Mk_Satp32(written_value);
+    let sv32_supported = if is_vsatp then sys_vsatp_sv32_supported else currentlyEnabled(Ext_Sv32);
+    // Check for a legal mode before setting other fields.
+    let is_mode_legal : bool = match satpMode_of_bits(arch, 0b000 @ s[Mode]) {
+      None()  => false,
+      Some(Sv_mode) => match Sv_mode {
+        // vsatp.MODE resets to 0, so Bare is always supported there.
+        Bare => is_vsatp | currentlyEnabled(Ext_Svbare),
+        Sv32 => sv32_supported,
+        _    => false,
+      }
+    };
+    if not(is_mode_legal) then return prev_value;
     // ASID bits above the number of implemented ASID bits are read only zero.
     let s = [s with
       Asid = if asidlen == 0 then zeros() else zero_extend(s[Asid][asidlen - 1 .. 0]),
@@ -1349,18 +1365,27 @@ function legalize_satp(
     let s = if is_vsatp then s else [s with
       PPN = zero_extend(s[PPN][physaddr_bits - pagesize_bits - 1 .. 0]),
     ];
-    let sv32_supported = if is_vsatp then sys_vsatp_sv32_supported else currentlyEnabled(Ext_Sv32);
-    match satpMode_of_bits(arch, 0b000 @ s[Mode]) {
-      None()  => prev_value,
-      Some(Sv_mode) => match Sv_mode {
-        // vsatp.MODE resets to 0, so Bare is always supported there.
-        Bare if is_vsatp | currentlyEnabled(Ext_Svbare) => s.bits,
-        Sv32 if sv32_supported => s.bits,
-        _ => prev_value,
-      }
-    }
+    s.bits
   } else if xlen == 64 then {
     let s = Mk_Satp64(written_value);
+    // NOTE: Sv32 is not listed because VSXLEN=XLEN here, hstatus.VSXL is
+    // read-only. It could be added if changing VSXL is supported.
+    let sv39_supported = if is_vsatp then sys_vsatp_sv39_supported else currentlyEnabled(Ext_Sv39);
+    let sv48_supported = if is_vsatp then sys_vsatp_sv48_supported else currentlyEnabled(Ext_Sv48);
+    let sv57_supported = if is_vsatp then sys_vsatp_sv57_supported else currentlyEnabled(Ext_Sv57);
+    // Check for a legal mode before setting other fields.
+    let is_mode_legal : bool = match satpMode_of_bits(arch, s[Mode]) {
+      None()  => false,
+      Some(Sv_mode) =>  match Sv_mode {
+        // vsatp.MODE resets to 0, so Bare is always supported there.
+        Bare => is_vsatp | currentlyEnabled(Ext_Svbare),
+        Sv39 => sv39_supported,
+        Sv48 => sv48_supported,
+        Sv57 => sv57_supported,
+        _    => false,
+      }
+    };
+    if not(is_mode_legal) then return prev_value;
     // ASID bits above the number of implemented ASID bits are read only zero.
     let s = [s with
       Asid = if asidlen == 0 then zeros() else zero_extend(s[Asid][asidlen - 1 .. 0]),
@@ -1370,22 +1395,7 @@ function legalize_satp(
     let s = if is_vsatp then s else [s with
       PPN = zero_extend(s[PPN][min(physaddr_bits - pagesize_bits, 44) - 1 .. 0]),
     ];
-    // NOTE: Sv32 is not listed because VSXLEN=XLEN here, hstatus.VSXL is
-    // read-only. It could be added if changing VSXL is supported.
-    let sv39_supported = if is_vsatp then sys_vsatp_sv39_supported else currentlyEnabled(Ext_Sv39);
-    let sv48_supported = if is_vsatp then sys_vsatp_sv48_supported else currentlyEnabled(Ext_Sv48);
-    let sv57_supported = if is_vsatp then sys_vsatp_sv57_supported else currentlyEnabled(Ext_Sv57);
-    match satpMode_of_bits(arch, s[Mode]) {
-      None()  => prev_value,
-      Some(Sv_mode) =>  match Sv_mode {
-        // vsatp.MODE resets to 0, so Bare is always supported there.
-        Bare if is_vsatp | currentlyEnabled(Ext_Svbare) => s.bits,
-        Sv39 if sv39_supported => s.bits,
-        Sv48 if sv48_supported => s.bits,
-        Sv57 if sv57_supported => s.bits,
-        _ => prev_value,
-      }
-    }
+    s.bits
   } else {
     internal_error(__FILE__, __LINE__, "Unsupported xlen" ^ dec_str(xlen))
   }
