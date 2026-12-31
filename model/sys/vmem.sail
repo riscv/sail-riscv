@@ -295,7 +295,13 @@ function clause read_CSR(0x180) = if inVirtualPrivilege() then vsatp else satp
 function clause write_CSR(0x180, value) =
   if inVirtualPrivilege()
   then { vsatp = legalize_satp(architecture(cur_privilege), true,  vsatp, value); Ok(vsatp) }
-  else { satp  = legalize_satp(architecture(cur_privilege), false, satp,  value); Ok(satp)  }
+  else { // Since `satp` is accessible, the current privilege is either Machine or Supervisor.
+         // If Supervisor mode is disabled, the write will require a Bare mode or be rejected.
+         satp = if   currentlyEnabled(Ext_S)
+                then legalize_satp(architecture(Supervisor), false, satp,  value)
+                else legalize_satp(architecture(Machine), false, satp, value);
+         Ok(satp)
+       }
 
 // ----------------
 // Fields of SATP
