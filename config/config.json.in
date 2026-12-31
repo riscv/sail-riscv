@@ -784,6 +784,12 @@
       "mutable_misa": true,
       // GEILEN, the number of guest external interrupts. The maximum is XLEN-1.
       "geilen": @CONFIG__H__GEILEN@,
+      // Whether bit SGEIE of `hie` (and its alias in `mie`) is writable when
+      // GEILEN is 0. SGEIE is read-only zero while `mideleg`.SGEI is zero,
+      // so `mideleg`.SGEI must be writable or read-only one (see
+      // `base.mideleg`) for this to have an effect. This value is ignored
+      // when GEILEN is nonzero, in which case SGEIE is always writable.
+      "sgeie_writable_when_geilen_zero": false,
       // Whether hedeleg[0] (the bit corresponding to instruction address misaligned exceptions)
       // is writable. Must be true if compressed instructions are not supported.
       "hedeleg_zero_writable": true,

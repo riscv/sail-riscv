@@ -1358,6 +1358,11 @@ private function check_extension_param_constraints() -> bool = {
       valid = false;
       print_endline("`extensions.H.geilen` is " ^ dec_str(geilen) ^ " but cannot be greater than " ^ dec_str(xlen - 1) ^ " for RV" ^ dec_str(xlen) ^ ".");
     };
+    let sgei_delegatable = Mk_Minterrupts(plat_mideleg_delegatable_bits | plat_mideleg_read_only_one_bits)[SGEI] == 0b1;
+    if geilen == 0 & plat_sgeie_writable_when_geilen_zero & not(sgei_delegatable) then {
+      valid = false;
+      print_endline("`extensions.H.sgeie_writable_when_geilen_zero` is true but bit 12 (SGEI) is set in neither `base.mideleg.delegatable_bits` nor `base.mideleg.read_only_one_bits`: SGEIE in `hie` is read-only zero while `mideleg`.SGEI is zero.");
+    };
     if mtval_is_readonly_zero() then {
       valid = false;
       print_endline("The hypervisor extension (H) is enabled but `mtval` is read-only zero (`base.xtval_non_zero.*` are all false)): H requires that `mtval` cannot be read-only zero.");
