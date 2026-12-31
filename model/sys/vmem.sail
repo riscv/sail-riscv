@@ -281,7 +281,7 @@ function clause write_CSR(0x280, value) = { vsatp = legalize_satp(architecture(c
 // Architectural SATP CSR
 private function is_satp_accessible(priv : Privilege) -> bool =
   match priv {
-    Machine           => hartSupports(Ext_S),
+    Machine           => currentlyEnabled(Ext_S),
     Supervisor        => mstatus[TVM]  == 0b0,
     VirtualSupervisor => hstatus[VTVM] == 0b0,
     User              => false,
@@ -331,6 +331,7 @@ private function satp_mode(priv : Privilege) -> SATPMode = {
 // vsatp only applies when V=1, so every caller guards on a virtual privilege
 // and there is no Machine case to handle here.
 private function vsatp_mode() -> SATPMode = {
+  assert(currentlyEnabled(Ext_H));
   let arch = architecture(VirtualSupervisor);
   let mbits : satp_mode = match arch {
     RV64 => { assert(xlen >= 64); Mk_Satp64(vsatp)[Mode] },
@@ -348,6 +349,7 @@ private function vsatp_mode() -> SATPMode = {
 // G-stage translation only happens when V=1, so as for vsatp_mode() there is
 // no Machine case.
 private function hgatp_mode() -> HGATPMode = {
+  assert(currentlyEnabled(Ext_H));
   let arch = architecture(Supervisor);
   let mbits : hgatp_mode = match arch {
     RV64 => { assert(xlen >= 64); Mk_Hgatp64(hgatp)[Mode] },
