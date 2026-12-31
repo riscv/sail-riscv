@@ -20,25 +20,23 @@ $include <hex_bits_signed.sail>
 $include <dec_bits.sail>
 $include <float/interface.sail>
 
-function not_bit(b : bits(1)) -> bits(1) = if b == 0b1 then 0b0 else 0b1
-
-overload ~ = {not_bool, not_vec, not_bit}
+overload ~ = {not_bool, not_vec}
 
 // not_bool alias.
 val not : forall ('p : Bool). bool('p) -> bool(not('p))
 function not(b) = not_bool(b)
 
-overload operator & = {and_vec}
-
-overload operator | = {or_vec}
-
 overload operator ^ = {xor_vec, concat_str}
 
-val sub_vec = pure {c: "sub_bits", cpp: "sub_bits", lean: "_lean_sub", _: "sub_vec"} : forall 'n. (bits('n), bits('n)) -> bits('n)
+// TODO: Remove when the minimum Sail version has sub_bits_int and operator - in its library.
+val sub_vec_int = pure {
+  lem: "sub_vec_int",
+  coq: "sub_vec_int",
+  lean: "BitVec.subInt",
+  _: "sub_bits_int"
+} : forall 'n. (bits('n), int) -> bits('n)
 
-val sub_vec_int = pure {c: "sub_bits_int", cpp: "sub_bits_int", lean: "BitVec.subInt", _: "sub_vec_int"} : forall 'n. (bits('n), int) -> bits('n)
-
-overload operator - = {sub_vec, sub_vec_int}
+overload operator - = {sub_bits, sub_vec_int}
 
 val quot_positive_round_zero = pure {lem: "hardware_quot", lean: "Int.tdiv", rocq: "Z.quot", _: "tdiv_int"} : forall 'n 'm, 'n >= 0 & 'm > 0. (int('n), int('m)) -> int(div('n, 'm))
 val quot_round_zero = pure {lem: "hardware_quot", rocq: "Z.quot", lean: "Int.tdiv", _: "tdiv_int"} : forall 'm, 'm != 0 . (int, int('m)) -> int

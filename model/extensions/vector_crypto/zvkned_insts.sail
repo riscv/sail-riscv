@@ -292,7 +292,7 @@ function clause execute VAESKF1_VI(vs2, rnd, vd) = {
   var rnd_val : bits(5) = rnd;
 
   if (unsigned(rnd_val[3..0]) > 10) | (unsigned(rnd_val[3..0]) == 0)
-  then rnd_val[3] = not_bit(rnd_val[3]);
+  then rnd_val[3] = ~(rnd_val[3]);
 
   let r : bits(4) = rnd_val[3..0] - 1;
 
@@ -346,7 +346,7 @@ function clause execute VAESKF2_VI(vs2, rnd, vd) = {
   var rnd_val : bits(4) = rnd[3..0];
 
   if (unsigned(rnd_val) < 2) | (unsigned(rnd_val) > 14)
-  then rnd_val[3] = not_bit(rnd_val[3]);
+  then rnd_val[3] = ~(rnd_val[3]);
 
   var w : vector(4, bits(32)) = vector_init(zeros());
 
