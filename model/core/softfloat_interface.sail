@@ -39,6 +39,9 @@ val riscv_f16Add = pure {cpp: "softfloat_f16add", lem: "softfloat_f16_add"} : (b
 val riscv_f16Sub = pure {cpp: "softfloat_f16sub", lem: "softfloat_f16_sub"} : (bits_rm, bits_H, bits_H) -> (bits_fflags, bits_H)
 val riscv_f16Mul = pure {cpp: "softfloat_f16mul", lem: "softfloat_f16_mul"} : (bits_rm, bits_H, bits_H) -> (bits_fflags, bits_H)
 val riscv_f16Div = pure {cpp: "softfloat_f16div", lem: "softfloat_f16_div"} : (bits_rm, bits_H, bits_H) -> (bits_fflags, bits_H)
+val riscv_bf16Add = pure {cpp: "softfloat_bf16add", lem: "softfloat_bf16_add"} : (bits_rm, bits_BF16, bits_BF16) -> (bits_fflags, bits_BF16)
+val riscv_bf16Sub = pure {cpp: "softfloat_bf16sub", lem: "softfloat_bf16_sub"} : (bits_rm, bits_BF16, bits_BF16) -> (bits_fflags, bits_BF16)
+val riscv_bf16Mul = pure {cpp: "softfloat_bf16mul", lem: "softfloat_bf16_mul"} : (bits_rm, bits_BF16, bits_BF16) -> (bits_fflags, bits_BF16)
 val riscv_f32Add = pure {cpp: "softfloat_f32add", lem: "softfloat_f32_add"} : (bits_rm, bits_S, bits_S) -> (bits_fflags, bits_S)
 val riscv_f32Sub = pure {cpp: "softfloat_f32sub", lem: "softfloat_f32_sub"} : (bits_rm, bits_S, bits_S) -> (bits_fflags, bits_S)
 val riscv_f32Mul = pure {cpp: "softfloat_f32mul", lem: "softfloat_f32_mul"} : (bits_rm, bits_S, bits_S) -> (bits_fflags, bits_S)
@@ -52,6 +55,7 @@ val riscv_f64Div = pure {cpp: "softfloat_f64div", lem: "softfloat_f64_div"} : (b
 // MULTIPLY-ADD
 
 val riscv_f16MulAdd = pure {cpp: "softfloat_f16muladd", lem: "softfloat_f16_muladd"} : (bits_rm, bits_H, bits_H, bits_H) -> (bits_fflags, bits_H)
+val riscv_bf16MulAdd = pure {cpp: "softfloat_bf16muladd", lem: "softfloat_bf16_muladd"} : (bits_rm, bits_BF16, bits_BF16, bits_BF16) -> (bits_fflags, bits_BF16)
 val riscv_f32MulAdd = pure {cpp: "softfloat_f32muladd", lem: "softfloat_f32_muladd"} : (bits_rm, bits_S, bits_S, bits_S) -> (bits_fflags, bits_S)
 val riscv_f64MulAdd = pure {cpp: "softfloat_f64muladd", lem: "softfloat_f64_muladd"} : (bits_rm, bits_D, bits_D, bits_D) -> (bits_fflags, bits_D)
 
@@ -67,6 +71,8 @@ val riscv_f64Sqrt = pure {cpp: "softfloat_f64sqrt", lem: "softfloat_f64_sqrt"} :
 
 val riscv_f16ToI32 = pure {cpp: "softfloat_f16toi32", lem: "softfloat_f16_to_i32"} : (bits_rm, bits_H) -> (bits_fflags, bits_W)
 val riscv_f16ToUi32 = pure {cpp: "softfloat_f16toui32", lem: "softfloat_f16_to_ui32"} : (bits_rm, bits_H) -> (bits_fflags, bits_WU)
+val riscv_bf16ToI32 = pure {cpp: "softfloat_bf16toi32", lem: "softfloat_bf16_to_i32"} : (bits_rm, bits_BF16) -> (bits_fflags, bits_W)
+val riscv_bf16ToUi32 = pure {cpp: "softfloat_bf16toui32", lem: "softfloat_bf16_to_ui32"} : (bits_rm, bits_BF16) -> (bits_fflags, bits_WU)
 val riscv_i32ToF16 = pure {cpp: "softfloat_i32tof16", lem: "softfloat_i32_to_f16"} : (bits_rm, bits_W) -> (bits_fflags, bits_H)
 val riscv_ui32ToF16 = pure {cpp: "softfloat_ui32tof16", lem: "softfloat_ui32_to_f16"} : (bits_rm, bits_WU) -> (bits_fflags, bits_H)
 val riscv_f16ToI64 = pure {cpp: "softfloat_f16toi64", lem: "softfloat_f16_to_i64"} : (bits_rm, bits_H) -> (bits_fflags, bits_L)
@@ -106,6 +112,10 @@ val riscv_f16Lt_quiet = pure {cpp: "softfloat_f16lt_quiet", lem: "softfloat_f16_
 val riscv_f16Le = pure {cpp: "softfloat_f16le", lem: "softfloat_f16_le"} : (bits_H, bits_H) -> (bits_fflags, bool)
 val riscv_f16Le_quiet = pure {cpp: "softfloat_f16le_quiet", lem: "softfloat_f16_le_quiet"} : (bits_H, bits_H) -> (bits_fflags, bool)
 val riscv_f16Eq = pure {cpp: "softfloat_f16eq", lem: "softfloat_f16_eq"} : (bits_H, bits_H) -> (bits_fflags, bool)
+val riscv_bf16Lt = pure {cpp: "softfloat_bf16lt", lem: "softfloat_bf16_lt"} : (bits_BF16, bits_BF16) -> (bits_fflags, bool)
+val riscv_bf16Lt_quiet = pure {cpp: "softfloat_bf16lt_quiet", lem: "softfloat_bf16_lt_quiet"} : (bits_BF16, bits_BF16) -> (bits_fflags, bool)
+val riscv_bf16Le = pure {cpp: "softfloat_bf16le", lem: "softfloat_bf16_le"} : (bits_BF16, bits_BF16) -> (bits_fflags, bool)
+val riscv_bf16Eq = pure {cpp: "softfloat_bf16eq", lem: "softfloat_bf16_eq"} : (bits_BF16, bits_BF16) -> (bits_fflags, bool)
 val riscv_f32Lt = pure {cpp: "softfloat_f32lt", lem: "softfloat_f32_lt"} : (bits_S, bits_S) -> (bits_fflags, bool)
 val riscv_f32Lt_quiet = pure {cpp: "softfloat_f32lt_quiet", lem: "softfloat_f32_lt_quiet"} : (bits_S, bits_S) -> (bits_fflags, bool)
 val riscv_f32Le = pure {cpp: "softfloat_f32le", lem: "softfloat_f32_le"} : (bits_S, bits_S) -> (bits_fflags, bool)
