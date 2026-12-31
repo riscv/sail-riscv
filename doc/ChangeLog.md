@@ -5,6 +5,7 @@
   - https://github.com/riscv/sail-riscv/pull/2206: fixed scalar EMUL alignment and overlap checks for vector crypto `.vs` instructions while preserving legal `.vv` register overlap.
 
 - Updates to the [configuration file](../config/config.json.in):
+  - New option `extensions.V.vstart.zero_required.fault_only_first`
   - `rcid_length` and `mcid_length` can be set to 0 to make the field read-only zero
   - `xtval_nonzero.software_check` was removed. Software-check exceptions now always write `xtval`.
 
