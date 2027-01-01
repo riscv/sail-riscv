@@ -433,6 +433,11 @@ function loop () : unit -> nat = {
   exit_val
 }
 
+function tick_clock() -> unit = {
+  tick_cycles();
+  clint_tick_clock()
+}
+
 // Termination measures for loops are not supported by the Lean backend, so they
 // should be guarded by this condition:
 $iftarget rocq

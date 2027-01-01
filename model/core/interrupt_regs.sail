@@ -234,9 +234,6 @@ enum XipReadType = {
 function read_mip(read_type : XipReadType) -> Minterrupts =
   match read_type {
     IncludePlatformInterrupts => {
-      // TODO: currently, `misa.{S,H}` checks are done within the
-      // external interrupt controllers.  Those checks need to be
-      // moved to within the hart.
       let platform_interrupts =
         supported_interrupts_mask([external_interrupts_pending(hgeie) with
           SSI = if currentlyEnabled(Ext_S) then supervisor_software_interrupt_pending() else 0b0,

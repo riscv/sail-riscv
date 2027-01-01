@@ -636,3 +636,16 @@ function MemoryOpResult_drop_meta(r) = match r {
   Ok(v, _m)  => Ok(v),
   Err(e) => Err(e)
 }
+
+// Counters and timers are affected by Smcntrpmf (and the forthcoming Sdext extension).
+
+function should_inc_mcycle(priv : Privilege) -> bool =
+  mcountinhibit[CY] == 0b0 & counter_priv_filter_bit(mcyclecfg, priv) == 0b0
+
+function should_inc_minstret(priv : Privilege) -> bool =
+  mcountinhibit[IR] == 0b0 & counter_priv_filter_bit(minstretcfg, priv) == 0b0
+
+function tick_cycles() -> unit = {
+  if   should_inc_mcycle(cur_privilege)
+  then mcycle = mcycle + 1
+}

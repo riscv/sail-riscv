@@ -240,6 +240,11 @@ function(filter_arch_tests test_elfs elfs_to_use_varname)
     # <reason for exclusion>
     # list(FILTER test_elfs EXCLUDE REGEX ".*/InterruptsS-00\\.elf$")
 
+    # The RV32 Zvbc .vx tests expect rs1 to be sign-extended to SEW, but
+    # vclmul.vx and vclmulh.vx zero-extend it.
+    # See https://github.com/riscv/riscv-arch-test/issues/3040
+    list(FILTER test_elfs EXCLUDE REGEX ".*/rv32i/Zvbc/ZvbcZve64x-vclmulh?\\.vx-00\\.elf$")
+
     set(${elfs_to_use_varname} "${test_elfs}" PARENT_SCOPE)
 endfunction()
 

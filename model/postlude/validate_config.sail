@@ -908,6 +908,28 @@ private function check_misc_extension_dependencies() -> bool = {
     valid = false;
     print_endline("The Zvfbfwma extension is enabled but either Zfbfmin or Zvfbfmin is disabled: supporting Zvfbfwma requires Zfbfmin and Zvfbfmin.")
   };
+  if (config extensions.S.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
+    valid = false;
+    print_endline("S is enabled but Zicsr is disabled: supporting S requires Zicsr.");
+  };
+  if not(config extensions.S.supported : bool) then {
+    if (config extensions.Sstc.supported : bool) then {
+      valid = false;
+      print_endline("The Sstc extension is enabled but supervisor mode (S) is disabled: supporting Sstc requires S.");
+    };
+    if (config extensions.Svinval.supported : bool) then {
+      valid = false;
+      print_endline("The Svinval extension is enabled but supervisor mode (S) is disabled: supporting Svinval requires S.");
+    };
+    if (config extensions.Ssstrict.supported : bool) then {
+      valid = false;
+      print_endline("The Ssstrict extension is enabled but supervisor mode (S) is disabled: supporting Ssstrict requires S.");
+    };
+    if (config extensions.Ssdbltrp.supported : bool) then {
+      valid = false;
+      print_endline("The Ssdbltrp extension is enabled but supervisor mode (S) is disabled: supporting Ssdbltrp requires S.");
+    };
+  };
   if (config extensions.Sstvala.supported : bool) then {
     if not(config extensions.S.supported : bool) then {
       valid = false;
@@ -1044,9 +1066,9 @@ private function check_misc_extension_dependencies() -> bool = {
         },
     };
   };
-  if (config extensions.Ssstrict.supported : bool) & not(config extensions.S.supported : bool) then {
+  if (config extensions.Stateen.Smstateen.supported : bool) & not(config extensions.Zicsr.supported : bool) then {
     valid = false;
-    print_endline("The Ssstrict extension is enabled but supervisor mode (S) is disabled: supporting Ssstrict requires S.");
+    print_endline("The Smstateen extension is enabled but Zicsr is disabled: supporting Smstateen requires Zicsr.");
   };
   if (config extensions.Stateen.Ssstateen.supported : bool) & not(config extensions.S.supported : bool) then {
     valid = false;
@@ -1150,10 +1172,6 @@ private function check_misc_extension_dependencies() -> bool = {
     valid = valid & check_sha_dependency("Shvstvala", (config extensions.Shvstvala.supported : bool));
     valid = valid & check_sha_dependency("Shvstvecd", (config extensions.Shvstvecd.supported : bool));
   };
-  if (config extensions.Ssdbltrp.supported : bool) & not(config extensions.S.supported : bool) then {
-    valid = false;
-    print_endline("The Ssdbltrp extension is enabled but S is disabled: supporting Ssdbltrp requires S.");
-  };
   if (config extensions.Sscsrind.supported : bool) then {
     if not(config extensions.Zicsr.supported : bool) then {
       valid = false;
@@ -1207,6 +1225,10 @@ private function check_misc_extension_dependencies() -> bool = {
     print_endline("The Smcntrpmf extension is enabled but Zicntr is disabled: supporting Smcntrpmf requires Zicntr.");
   };
   if (config extensions.Sdtrig.supported : bool) then {
+    if not(config extensions.Zicsr.supported : bool) then {
+      valid = false;
+      print_endline("The Sdtrig extension is enabled but Zicsr is disabled: supporting Sdtrig requires Zicsr.");
+    };
     if num_triggers == 0 then {
       valid = false;
       print_endline("The Sdtrig extension is supported but `num_triggers` is 0: supporting Sdtrig requires at least 1 trigger.");
