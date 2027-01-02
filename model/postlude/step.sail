@@ -21,6 +21,23 @@ private union Step = {
 }
 
 private function run_hart_waiting(_step_no : nat, wr: WaitReason, instr_info : instr_info, exit_wait : bool) -> Step = {
+  // Platform-specific WFI trap behavior.
+  if (wr == WAIT_WFI) & plat_wfi_always_illegal_when_tw_set
+     & (cur_privilege != Machine) & (mstatus[TW] == 0b1) then {
+    if get_config_print_instr()
+    then print_log("forced illegal-instruction exception from WFI state at PC " ^ bits_str(PC));
+    hart_state = HART_ACTIVE();
+    return Step_Execute(Illegal_Instruction(), instr_info)
+  };
+  if (wr == WAIT_WFI) & plat_wfi_always_virtual_when_vtw_set
+     & (cur_privilege == VirtualSupervisor) & (mstatus[TW] == 0b0)
+     & (hstatus[VTW] == 0b1) then {
+    if get_config_print_instr()
+    then print_log("forced virtual-instruction exception from WFI state at PC " ^ bits_str(PC));
+    hart_state = HART_ACTIVE();
+    return Step_Execute(Virtual_Instruction(), instr_info)
+  };
+
   // successfully interrupted waits
   if shouldWakeForInterrupt() then {
     if get_config_print_instr()

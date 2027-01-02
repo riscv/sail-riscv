@@ -203,6 +203,12 @@ let plat_insns_per_tick : nat1 = config platform.instructions_per_tick
 // Whether WFI is available to User mode.
 let plat_wfi_available_to_usermode : bool = config platform.wfi_available_to_user_mode
 
+// Whether WFI traps when TW is set.
+let plat_wfi_always_illegal_when_tw_set : bool = config platform.wfi_always_illegal_when_tw_set
+
+// Whether WFI traps when VTW is set in VS-mode.
+let plat_wfi_always_virtual_when_vtw_set : bool = config platform.wfi_always_virtual_when_vtw_set
+
 // Maximum increment in the time CSR to wait for wait instructions.  This is not
 // used within the model but instead configures the external C++ harness.
 let max_wait_time : nat = config platform.max_time_to_wait

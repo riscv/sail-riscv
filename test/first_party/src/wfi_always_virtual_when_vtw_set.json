@@ -1,0 +1,5 @@
+{
+  "platform": {
+    "wfi_always_virtual_when_vtw_set": true
+  }
+}

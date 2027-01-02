@@ -1,0 +1,5 @@
+{
+  "platform": {
+    "wfi_always_illegal_when_tw_set": true
+  }
+}
